@@ -4,7 +4,7 @@ const YOUCAM_BASE_URL = 'https://yce-api-01.makeupar.com';
 const API_KEY = process.env.YOUCAM_API_KEY;
 const PAYMENT_SERVICE_URL =
   process.env.PAYMENT_SERVICE_URL ||
-  'https://60a6-82-36-98-104.ngrok-free.app/pservice';
+  'https://6fbc-82-36-98-104.ngrok-free.app/pservice';
 
 async function uploadFileToYouCam(
   fileBuffer: ArrayBuffer,

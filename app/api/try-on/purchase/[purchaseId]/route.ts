@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const PAYMENT_URL =
   process.env.PAYMENT_SERVICE_URL ||
-  'https://60a6-82-36-98-104.ngrok-free.app/pservice';
+  'https://6fbc-82-36-98-104.ngrok-free.app/pservice';
 
 export async function GET(
   req: NextRequest,
