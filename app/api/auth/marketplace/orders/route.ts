@@ -1,32 +1,99 @@
-// app/api/auth/marketplace/orders/route.ts
+
 import { NextRequest, NextResponse } from 'next/server';
 
-// Strip trailing slashes and accidental /pservice suffix so the env var can be either:
-//   https://xxx.ngrok-free.app       or
-//   https://xxx.ngrok-free.app/pservice
+// Supports either:
+// https://xxx.ngrok-free.app
+// https://xxx.ngrok-free.app/pservice
 const BACKEND_URL = (
   process.env.PAYMENT_SERVICE_URL ||
-  'https://6fbc-82-36-98-104.ngrok-free.app'
+  'https://75e6-82-36-98-104.ngrok-free.app'
 )
   .replace(/\/+$/, '')
   .replace(/\/pservice$/, '');
 
+function getFriendlyError(status: number) {
+  switch (status) {
+    case 400:
+      return {
+        code: 'INVALID_REQUEST',
+        message: 'Your order request is invalid. Please refresh and try again.',
+      };
+
+    case 401:
+      return {
+        code: 'UNAUTHORIZED',
+        message: 'Your session has expired. Please sign in again.',
+      };
+
+    case 403:
+      return {
+        code: 'ACCESS_DENIED',
+        message: 'You’re not authorised to view these orders.',
+      };
+
+    case 404:
+      return {
+        code: 'ORDERS_NOT_FOUND',
+        message: 'We couldn’t retrieve your orders. Please try again.',
+      };
+
+    case 429:
+      return {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many requests. Please wait a moment and try again.',
+      };
+
+    case 502:
+    case 503:
+    case 504:
+      return {
+        code: 'ORDERS_SERVICE_UNAVAILABLE',
+        message: 'Your orders are temporarily unavailable. Please try again shortly.',
+      };
+
+    default:
+      if (status >= 500) {
+        return {
+          code: 'ORDERS_FETCH_FAILED',
+          message: 'We couldn’t retrieve your orders right now. Please try again.',
+        };
+      }
+
+      return {
+        code: 'ORDERS_FETCH_FAILED',
+        message: 'Unable to retrieve your orders. Please try again.',
+      };
+  }
+}
+
 export async function GET(req: NextRequest) {
   try {
+    // Validate authentication
     const auth = req.headers.get('authorization') ?? '';
+
     if (!auth.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'UNAUTHORIZED',
+          message: 'Please sign in to view your orders.',
+        },
+        {
+          status: 401,
+          headers: { 'Cache-Control': 'no-store' },
+        }
+      );
     }
 
+    // Preserve existing query parameters
     const qs = req.nextUrl.searchParams.toString();
-    // 👇 /pservice is added here explicitly — the env var must NOT include it
+
     const url = `${BACKEND_URL}/pservice/api/v1/auth/payments/marketplace/orders/me${
       qs ? `?${qs}` : ''
     }`;
 
-    console.log('[orders] →', url);
-
     const res = await fetch(url, {
+      method: 'GET',
       headers: {
         Authorization: auth,
         Accept: 'application/json',
@@ -34,33 +101,117 @@ export async function GET(req: NextRequest) {
         'User-Agent': 'krownbraids-server/1.0',
       },
       cache: 'no-store',
+      signal: AbortSignal.timeout(15000),
     });
 
-    const ct = res.headers.get('content-type') || '';
-    const text = await res.text();
+    const contentType = res.headers.get('content-type') ?? '';
+    const responseText = await res.text();
 
-    console.log('[orders] ← status:', res.status);
-    console.log('[orders] ← content-type:', ct);
-    console.log('[orders] ← body (first 300):', text.slice(0, 300));
+    // Detect ngrok HTML warning pages or unexpected HTML responses
+    if (
+      contentType.includes('text/html') ||
+      responseText.trimStart().toLowerCase().startsWith('<!doctype html') ||
+      responseText.trimStart().toLowerCase().startsWith('<html')
+    ) {
+      console.error('[orders] Payment service returned HTML', {
+        status: res.status,
+      });
 
-    if (!ct.includes('json')) {
       return NextResponse.json(
         {
-          error: `Orders service returned non-JSON (${res.status})`,
-          content_type: ct,
-          raw_preview: text.slice(0, 500),
+          success: false,
+          code: 'ORDERS_SERVICE_UNAVAILABLE',
+          message: 'Your orders are temporarily unavailable. Please try again shortly.',
+        },
+        { status: 503 }
+      );
+    }
+
+    // Validate JSON response
+    if (!contentType.includes('json')) {
+      console.error('[orders] Unexpected response content type', {
+        status: res.status,
+        contentType,
+      });
+
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'INVALID_ORDERS_RESPONSE',
+          message: 'We couldn’t retrieve your orders. Please try again.',
         },
         { status: 502 }
       );
     }
 
-    // Pass through the backend JSON even on 4xx so the frontend sees the real error
-    return NextResponse.json(JSON.parse(text), { status: res.status });
-  } catch (err: any) {
-    console.error('[orders] fetch failed:', err);
+    let backendData: unknown;
+
+    try {
+      backendData = JSON.parse(responseText);
+    } catch {
+      console.error('[orders] Invalid JSON response', {
+        status: res.status,
+      });
+
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'INVALID_ORDERS_RESPONSE',
+          message: 'We couldn’t retrieve your orders. Please try again.',
+        },
+        { status: 502 }
+      );
+    }
+
+    // Return a friendly error for unsuccessful backend responses
+    if (!res.ok) {
+      const friendlyError = getFriendlyError(res.status);
+
+      console.error('[orders] Backend request failed', {
+        status: res.status,
+      });
+
+      return NextResponse.json(
+        {
+          success: false,
+          ...friendlyError,
+        },
+        {
+          status: res.status,
+          headers: { 'Cache-Control': 'no-store' },
+        }
+      );
+    }
+
+    // Preserve successful backend response structure
+    return NextResponse.json(backendData, {
+      status: res.status,
+      headers: {
+        'Cache-Control': 'no-store',
+      },
+    });
+  } catch (err) {
+    const isTimeout =
+      err instanceof Error &&
+      (err.name === 'TimeoutError' || err.name === 'AbortError');
+
+    console.error('[orders] Proxy failed', {
+      error: err instanceof Error ? err.message : 'Unknown error',
+      isTimeout,
+    });
+
     return NextResponse.json(
-      { error: `Proxy failed: ${err.message}` },
-      { status: 502 }
+      {
+        success: false,
+        code: isTimeout ? 'ORDERS_TIMEOUT' : 'ORDERS_SERVICE_UNAVAILABLE',
+        message: isTimeout
+          ? 'Loading your orders is taking longer than expected. Please try again.'
+          : 'We’re unable to retrieve your orders right now. Please try again shortly.',
+      },
+      {
+        status: isTimeout ? 504 : 502,
+        headers: { 'Cache-Control': 'no-store' },
+      }
     );
   }
 }

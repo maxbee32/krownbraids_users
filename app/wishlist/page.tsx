@@ -1,4 +1,4 @@
-// app/wishlist/page.tsx
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -11,13 +11,17 @@ import {
   ArrowLeft,
   BookOpen,
   Sparkles,
-  Calendar,
+  CalendarDays,
   ImageOff,
   X,
+  ArrowRight,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import AuthRequiredModal from '../components/AuthRequiredModal';
+
 import {
   WishlistItem,
   getWishlist,
@@ -28,54 +32,75 @@ import {
 
 export default function WishlistPage() {
   const router = useRouter();
+
   const [items, setItems] = useState<WishlistItem[]>([]);
   const [mounted, setMounted] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-    setItems(getWishlist());
+    const token = localStorage.getItem('authToken');
 
-    const unsub = subscribeWishlist(() => setItems(getWishlist()));
-    return unsub;
+    setIsAuthenticated(Boolean(token));
+
+    if (!token) {
+      setAuthModalOpen(true);
+      setMounted(true);
+      return;
+    }
+
+    setItems(getWishlist());
+    setMounted(true);
+
+    const unsubscribe = subscribeWishlist(() => {
+      setItems(getWishlist());
+    });
+
+    return unsubscribe;
   }, []);
 
   const handleRemove = (item: WishlistItem) => {
     removeFromWishlist(item.id);
-    toast.success('Removed from wishlist');
+    toast.success('Removed from your wishlist');
   };
 
   const handleClear = () => {
-    if (!confirm('Clear your entire wishlist?')) return;
-    clearWishlist();
-    toast.success('Wishlist cleared');
-  };
-
-  const handleBook = (item: WishlistItem) => {
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('authToken')
-        : null;
-
-    if (!token) {
-      const bookHref = `/book?salonId=${item.salonId}&serviceId=${item.id}`;
-      router.push(
-        `/login?redirect=${encodeURIComponent(bookHref)}&reason=book`
-      );
+    if (!window.confirm('Are you sure you want to clear your entire wishlist?')) {
       return;
     }
 
-    router.push(`/book?salonId=${item.salonId}&serviceId=${item.id}`);
+    clearWishlist();
+    toast.success('Your wishlist has been cleared');
   };
 
-  // Prevent hydration mismatch — only render list after mount
+  const handleBook = (item: WishlistItem) => {
+    if (!item.salonId) {
+      toast.error('Salon information is unavailable');
+      return;
+    }
+
+    const bookHref = `/book?salonId=${encodeURIComponent(
+      String(item.salonId)
+    )}&serviceId=${encodeURIComponent(String(item.id))}`;
+
+    const token = localStorage.getItem('authToken');
+
+    if (!token) {
+      setAuthModalOpen(true);
+      return;
+    }
+
+    router.push(bookHref);
+  };
+
   if (!mounted) {
     return (
       <>
         <Header />
-        <main className="min-h-screen bg-espresso-50 py-12 px-4">
-          <div className="container-custom text-center py-24">
-            <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-espresso-200 border-t-primary-500 mx-auto" />
-            <p className="text-espresso-500 mt-4 text-sm">Loading wishlist…</p>
+        <main className="flex min-h-[75vh] items-center justify-center bg-[#F8F6F2]">
+          <div className="relative h-12 w-12">
+            <div className="absolute inset-0 rounded-full border-[3px] border-[#E8DED1]" />
+            <div className="absolute inset-0 animate-spin rounded-full border-[3px] border-transparent border-t-[#A16D3C]" />
           </div>
         </main>
         <Footer />
@@ -87,86 +112,175 @@ export default function WishlistPage() {
     <>
       <Header />
 
-      <main className="relative min-h-screen bg-espresso-50 py-12 px-4 overflow-hidden">
-        {/* Subtle gold glow in the background */}
-        <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[600px] opacity-[0.15]">
-            <div className="absolute inset-0 rounded-full bg-gradient-to-br from-primary-400 via-espresso-400 to-transparent blur-3xl" />
-          </div>
+      <main className="relative min-h-screen overflow-hidden bg-[#F8F6F2] px-4 py-10 sm:px-6 lg:py-16">
+
+        {/* Background decoration */}
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div className="absolute -top-48 left-1/2 h-[500px] w-[700px] -translate-x-1/2 rounded-full bg-[#D9B991]/15 blur-[120px]" />
+          <div className="absolute right-[-180px] top-[500px] h-[400px] w-[400px] rounded-full bg-[#E8DED1]/40 blur-[100px]" />
         </div>
 
-        <div className="relative container-custom max-w-6xl">
-          {/* Header row */}
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-10">
+        <div className="relative mx-auto max-w-7xl">
+
+          {/* Page heading */}
+          <section className="mb-10 flex flex-col justify-between gap-6 border-b border-[#E8DED1] pb-9 sm:flex-row sm:items-end">
             <div>
               <Link
                 href="/salons"
-                className="inline-flex items-center gap-1.5 text-sm text-espresso-500 hover:text-espresso-950 font-medium transition-colors mb-4"
+                className="mb-7 inline-flex items-center gap-2 text-sm font-medium text-[#88796D] transition-colors hover:text-[#211812]"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="h-4 w-4" />
                 Continue browsing
               </Link>
-              <p className="text-xs font-semibold tracking-[0.15em] text-primary-600 uppercase mb-2">
-                Saved styles
-              </p>
-              <h1 className="text-3xl sm:text-4xl font-display font-bold text-espresso-950">
-                Your wishlist
-              </h1>
-              <p className="text-espresso-500 mt-2">
-                {items.length === 0
-                  ? 'Tap the heart on any style to save it here.'
-                  : `${items.length} ${
-                      items.length === 1 ? 'item' : 'items'
-                    } saved`}
-              </p>
-            </div>
 
-            {items.length > 0 && (
-              <button
-                onClick={handleClear}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-espresso-600 border border-espresso-200 bg-white rounded-xl hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors self-start sm:self-auto"
-              >
-                <Trash2 className="w-4 h-4" />
-                Clear all
-              </button>
-            )}
-          </div>
-
-          {/* Empty state */}
-          {items.length === 0 ? (
-            <div className="bg-white rounded-3xl border border-espresso-100 p-12 sm:p-16 text-center shadow-[0_20px_60px_-15px_rgba(42,34,31,0.1)]">
-              <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-espresso-50 border border-espresso-100 flex items-center justify-center">
-                <Heart className="w-9 h-9 text-espresso-300" />
+              <div className="mb-4 flex items-center gap-2">
+                <span className="h-px w-7 bg-[#A16D3C]" />
+                <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#A16D3C]">
+                  Your personal collection
+                </span>
               </div>
-              <h2 className="text-2xl font-display font-bold text-espresso-950">
-                No saved styles yet
-              </h2>
-              <p className="text-espresso-500 mt-3 text-sm max-w-sm mx-auto leading-relaxed">
-                When you find a look you love, tap the heart on any service or
-                style and it&apos;ll appear here.
+
+              <h1 className="font-display text-4xl font-semibold tracking-tight text-[#211812] sm:text-5xl">
+                Your wishlist
+                <span className="text-[#A16D3C]">.</span>
+              </h1>
+
+              <p className="mt-3 max-w-lg text-sm leading-7 text-[#88796D] sm:text-base">
+                Keep the styles you love close. Your next favourite look
+                could be just one booking away.
               </p>
-              <Link
-                href="/salons"
-                className="mt-8 inline-flex items-center gap-2 px-6 py-3 bg-espresso-950 text-white font-semibold text-sm rounded-xl hover:bg-primary-500 hover:text-espresso-950 transition-all shadow-lg shadow-espresso-950/10"
-              >
-                <Sparkles className="w-4 h-4" />
-                Discover salons
-              </Link>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {items.map((item) => (
-                <WishlistCard
-                  key={`${item.type}-${item.id}`}
-                  item={item}
-                  onRemove={() => handleRemove(item)}
-                  onBook={() => handleBook(item)}
-                />
-              ))}
-            </div>
+
+            {isAuthenticated && (
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 min-w-12 items-center justify-center rounded-2xl border border-[#E8DED1] bg-white px-3">
+                  <span className="font-display text-xl font-semibold text-[#211812]">
+                    {items.length}
+                  </span>
+                </div>
+
+                <div>
+                  <p className="text-sm font-semibold text-[#211812]">
+                    Saved {items.length === 1 ? 'item' : 'items'}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#9A8C80]">
+                    Your beauty inspiration
+                  </p>
+                </div>
+
+                {items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClear}
+                    className="ml-2 inline-flex items-center gap-2 rounded-xl border border-[#E8DED1] bg-white px-4 py-3 text-xs font-semibold text-[#88796D] transition-all hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span className="hidden sm:inline">Clear all</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Authenticated wishlist */}
+          {isAuthenticated && (
+            <>
+              {items.length > 0 ? (
+                <>
+                  <div className="mb-7 flex items-center gap-2 text-xs text-[#88796D]">
+                    <Heart className="h-4 w-4 fill-[#A16D3C] text-[#A16D3C]" />
+                    Your saved services and styles are collected in one place.
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                    {items.map((item) => (
+                      <WishlistCard
+                        key={`${item.type}-${item.id}`}
+                        item={item}
+                        onRemove={() => handleRemove(item)}
+                        onBook={() => handleBook(item)}
+                      />
+                    ))}
+                  </div>
+
+                  <section className="mt-14 overflow-hidden rounded-[24px] bg-[#211812] px-7 py-9 sm:flex sm:items-center sm:justify-between sm:px-10">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#D9B991]">
+                        Still looking for inspiration?
+                      </p>
+
+                      <h2 className="mt-2 font-display text-2xl font-semibold text-white">
+                        Discover your next look.
+                      </h2>
+
+                      <p className="mt-2 text-sm text-white/55">
+                        Explore more salons, services and styles.
+                      </p>
+                    </div>
+
+                    <Link
+                      href="/salons"
+                      className="mt-6 inline-flex items-center justify-center gap-3 rounded-xl bg-[#D9B991] px-6 py-3.5 text-sm font-semibold text-[#211812] transition-all hover:bg-white sm:mt-0"
+                    >
+                      Explore salons
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </section>
+                </>
+              ) : (
+                <div className="overflow-hidden rounded-[28px] border border-[#E8DED1] bg-white shadow-[0_20px_70px_-35px_rgba(33,24,18,0.18)]">
+                  <div className="relative px-6 py-20 text-center sm:px-12 sm:py-24">
+                    <div className="pointer-events-none absolute left-1/2 top-0 h-64 w-64 -translate-x-1/2 rounded-full bg-[#D9B991]/15 blur-3xl" />
+
+                    <div className="relative mx-auto mb-7 flex h-24 w-24 items-center justify-center rounded-[28px] border border-[#E8DED1] bg-[#F8F6F2]">
+                      <Heart className="h-10 w-10 text-[#BDA58B]" />
+                      <span className="absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full border-4 border-white bg-[#A16D3C] text-white">
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+
+                    <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.25em] text-[#A16D3C]">
+                      A little inspiration goes a long way
+                    </p>
+
+                    <h2 className="font-display text-2xl font-semibold text-[#211812] sm:text-3xl">
+                      Your collection starts here.
+                    </h2>
+
+                    <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-[#88796D]">
+                      Found a hairstyle or salon service you love? Save it
+                      to your wishlist and come back whenever you are ready.
+                    </p>
+
+                    <Link
+                      href="/salons"
+                      className="mt-9 inline-flex items-center gap-3 rounded-xl bg-[#211812] px-7 py-4 text-sm font-semibold text-white shadow-lg shadow-[#211812]/10 transition-all hover:-translate-y-0.5 hover:bg-[#A16D3C]"
+                    >
+                      Explore salons
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </main>
+
+      {/* Show authentication popup immediately for guests */}
+      <AuthRequiredModal
+        isOpen={authModalOpen}
+        onClose={() => {
+          setAuthModalOpen(false);
+          router.push('/');
+        }}
+        feature="your personal wishlist"
+        description="Sign in or create your KrownBraids account to access your personal wishlist, save your favourite styles and services, and keep your beauty inspiration in one place."
+        returnUrl="/wishlist"
+      />
 
       <Footer />
     </>
@@ -174,7 +288,7 @@ export default function WishlistPage() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Individual card                                                    */
+/* Wishlist card                                                       */
 /* ------------------------------------------------------------------ */
 
 function WishlistCard({
@@ -187,124 +301,147 @@ function WishlistCard({
   onBook: () => void;
 }) {
   const [imageError, setImageError] = useState(false);
+
   const showImage = Boolean(item.image) && !imageError;
 
-  // Format saved date as friendly relative text
   const savedAgo = (() => {
-    const diffMs = Date.now() - item.addedAt;
+    const diffMs = Math.max(0, Date.now() - item.addedAt);
     const diffMin = Math.floor(diffMs / 60000);
-    if (diffMin < 1) return 'just now';
-    if (diffMin < 60) return `${diffMin}m ago`;
+
+    if (diffMin < 1) return 'Just saved';
+    if (diffMin < 60) return `Saved ${diffMin}m ago`;
+
     const diffHours = Math.floor(diffMin / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
+
+    if (diffHours < 24) return `Saved ${diffHours}h ago`;
+
     const diffDays = Math.floor(diffHours / 24);
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return new Date(item.addedAt).toLocaleDateString('en-GB', {
+
+    if (diffDays < 7) return `Saved ${diffDays}d ago`;
+
+    return `Saved ${new Date(item.addedAt).toLocaleDateString('en-GB', {
       day: 'numeric',
       month: 'short',
-    });
+      year: 'numeric',
+    })}`;
   })();
 
   return (
-    <div className="group bg-white rounded-2xl border border-espresso-100 overflow-hidden hover:border-primary-300 hover:shadow-[0_20px_40px_-20px_rgba(42,34,31,0.15)] hover:-translate-y-1 transition-all duration-300 flex flex-col">
+    <article className="group flex flex-col overflow-hidden rounded-[22px] border border-[#E8DED1] bg-white shadow-[0_8px_35px_-25px_rgba(33,24,18,0.22)] transition-all duration-300 hover:-translate-y-1 hover:border-[#D9B991] hover:shadow-[0_24px_50px_-25px_rgba(33,24,18,0.24)]">
+
       {/* Image */}
-      <div className="relative aspect-[4/3] bg-espresso-50 overflow-hidden">
+      <div className="relative aspect-[4/3] overflow-hidden bg-[#F0EBE5]">
         {showImage ? (
           <Image
             src={item.image!}
             alt={item.name}
             fill
-            className="object-cover group-hover:scale-105 transition-transform duration-700"
+            unoptimized
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             onError={() => setImageError(true)}
-            unoptimized
+            className="object-cover transition-transform duration-700 group-hover:scale-105"
           />
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-espresso-300 gap-2">
-            <ImageOff className="w-8 h-8" />
-            <span className="text-[10px] font-medium uppercase tracking-wider">No Image</span>
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-[#BDA58B]">
+            <ImageOff className="h-9 w-9" />
+            <span className="text-[10px] font-semibold uppercase tracking-[0.2em]">
+              Image unavailable
+            </span>
           </div>
         )}
 
-        {/* Remove button */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#211812]/30 via-transparent to-[#211812]/5" />
+
+        <span className="absolute left-4 top-4 rounded-full border border-white/20 bg-[#211812]/75 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-white backdrop-blur-md">
+          {item.type === 'service' ? 'Salon service' : 'Saved style'}
+        </span>
+
         <button
           type="button"
           onClick={onRemove}
-          aria-label="Remove from wishlist"
-          className="absolute top-3 right-3 p-2 rounded-full bg-white/95 backdrop-blur-md shadow-md hover:bg-red-50 hover:scale-110 active:scale-95 transition-all z-10"
+          aria-label={`Remove ${item.name} from wishlist`}
+          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/50 bg-white/90 text-[#211812] shadow-sm backdrop-blur-md transition-all hover:scale-105 hover:bg-red-50 hover:text-red-600"
         >
-          <X className="w-4 h-4 text-red-600" />
+          <X className="h-4 w-4" />
         </button>
 
-        {/* Type badge */}
-        <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-espresso-950/70 backdrop-blur-md text-white text-[10px] font-bold uppercase tracking-wider">
-          {item.type === 'service' ? 'Service' : 'Style'}
+        <div className="absolute bottom-4 left-4 flex items-center gap-2 text-white">
+          <Heart className="h-3.5 w-3.5 fill-white" />
+          <span className="text-[10px] font-semibold tracking-wide">
+            In your collection
+          </span>
         </div>
       </div>
 
-      {/* Content */}
-      <div className="p-5 flex flex-col flex-1">
-        <div className="flex items-start justify-between gap-3 mb-2">
-          <div className="flex-1 min-w-0">
-            <h3 className="font-display font-bold text-espresso-950 text-lg truncate">
-              {item.name}
-            </h3>
+      {/* Details */}
+      <div className="flex flex-1 flex-col p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
             {item.category && (
-              <p className="text-[11px] font-semibold text-primary-600 uppercase tracking-wider mt-1">
+              <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.2em] text-[#A16D3C]">
                 {item.category}
               </p>
             )}
+
+            <h3 className="truncate font-display text-lg font-semibold text-[#211812]">
+              {item.name}
+            </h3>
           </div>
+
           {item.price !== undefined && (
-            <p className="text-lg font-display font-bold text-espresso-950 flex-shrink-0">
+            <p className="shrink-0 font-display text-lg font-semibold text-[#211812]">
               £{item.price}
             </p>
           )}
         </div>
 
         {item.salonName && (
-          <p className="text-sm text-espresso-500 mb-3">
-            at{' '}
-            <span className="font-semibold text-espresso-900">
+          <p className="mt-2 text-sm text-[#88796D]">
+            At{' '}
+            <span className="font-semibold text-[#514237]">
               {item.salonName}
             </span>
           </p>
         )}
 
-        <p className="text-[11px] text-espresso-400 mb-4 flex items-center gap-1.5">
-          <Calendar className="w-3.5 h-3.5" />
-          Saved {savedAgo}
-        </p>
+        <div className="mt-5 flex items-center gap-2 text-[11px] text-[#9A8C80]">
+          <CalendarDays className="h-3.5 w-3.5" />
+          {savedAgo}
+        </div>
 
-        {/* Action row — bottom aligned */}
-        <div className="mt-auto pt-4 border-t border-espresso-100 flex items-center justify-between gap-3">
+        {/* Actions */}
+        <div className="mt-auto flex items-center gap-2 border-t border-[#F0EBE5] pt-5">
           {item.type === 'service' && item.salonId ? (
             <button
+              type="button"
               onClick={onBook}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-espresso-950 text-white text-sm font-semibold rounded-xl hover:bg-primary-500 hover:text-espresso-950 transition-colors"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#211812] px-4 py-3 text-xs font-semibold text-white transition-all hover:bg-[#A16D3C]"
             >
-              <BookOpen className="w-4 h-4" />
-              Book now
+              <BookOpen className="h-4 w-4" />
+              Book appointment
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
           ) : (
             <Link
               href="/salons"
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-espresso-950 text-white text-sm font-semibold rounded-xl hover:bg-primary-500 hover:text-espresso-950 transition-colors"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#211812] px-4 py-3 text-xs font-semibold text-white transition-all hover:bg-[#A16D3C]"
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="h-4 w-4" />
               Find a salon
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           )}
 
           <button
+            type="button"
             onClick={onRemove}
-            className="p-2.5 rounded-xl text-espresso-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-            aria-label="Remove from wishlist"
+            aria-label={`Delete ${item.name} from wishlist`}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E8DED1] text-[#9A8C80] transition-all hover:border-red-200 hover:bg-red-50 hover:text-red-600"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

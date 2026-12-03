@@ -1,4 +1,4 @@
-// app/book/page.tsx
+
 'use client';
 
 import { useState, useEffect, Suspense, useRef, useMemo } from 'react';
@@ -7,9 +7,10 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {
   ArrowLeft,
-  Calendar,
-  Clock,
-  User,
+  ArrowRight,
+  CalendarDays,
+  Clock3,
+  UserRound,
   Mail,
   Phone,
   MessageSquare,
@@ -19,8 +20,11 @@ import {
   AlertCircle,
   MapPin,
   ChevronDown,
-  Lock,
-  CheckCircle2
+  LockKeyhole,
+  CheckCircle2,
+  ShieldCheck,
+  Scissors,
+  Camera,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { loadStripe } from '@stripe/stripe-js';
@@ -28,6 +32,7 @@ import {
   EmbeddedCheckoutProvider,
   EmbeddedCheckout,
 } from '@stripe/react-stripe-js';
+
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import { Salon, Service } from '../../lib/types';
@@ -37,82 +42,134 @@ const stripePromise = loadStripe(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ''
 );
 
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
 function buildDateOptions(daysAhead = 30) {
   const options: { value: string; label: string }[] = [];
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
   for (let i = 0; i < daysAhead; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() + i);
+    const date = new Date(today);
+    date.setDate(today.getDate() + i);
 
-    const iso = d.toISOString().split('T')[0];
-    const label = d.toLocaleDateString('en-GB', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    });
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const value = `${year}-${month}-${day}`;
 
     let prefix = '';
     if (i === 0) prefix = 'Today · ';
-    else if (i === 1) prefix = 'Tomorrow · ';
+    if (i === 1) prefix = 'Tomorrow · ';
 
-    options.push({ value: iso, label: `${prefix}${label}` });
+    options.push({
+      value,
+      label:
+        prefix +
+        date.toLocaleDateString('en-GB', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+        }),
+    });
   }
+
   return options;
 }
 
 function buildTimeOptions() {
   const options: { value: string; label: string }[] = [];
+
   for (let hour = 9; hour <= 18; hour++) {
     for (const minute of [0, 30]) {
       if (hour === 18 && minute === 30) continue;
-      const h = hour.toString().padStart(2, '0');
-      const m = minute.toString().padStart(2, '0');
-      const value = `${h}:${m}`;
 
+      const value = `${String(hour).padStart(2, '0')}:${String(
+        minute
+      ).padStart(2, '0')}`;
+
+      const displayHour = hour % 12 || 12;
       const suffix = hour < 12 ? 'AM' : 'PM';
-      const displayHour = hour % 12 === 0 ? 12 : hour % 12;
-      const label = `${displayHour}:${m} ${suffix}`;
 
-      options.push({ value, label });
+      options.push({
+        value,
+        label: `${displayHour}:${String(minute).padStart(2, '0')} ${suffix}`,
+      });
     }
   }
+
   return options;
 }
 
-function extractErrorMessage(payload: any, status: number): string {
+function extractErrorMessage(payload: unknown, status: number): string {
   if (typeof payload === 'string' && payload.trim()) return payload;
-  if (payload?.message) return String(payload.message);
-  if (payload?.error) return String(payload.error);
-  if (payload?.detail) return String(payload.detail);
-  if (status === 409) return 'That time slot is already booked. Please pick another.';
-  if (status === 401) return 'Your session expired. Please sign in again.';
-  if (status === 403) return 'You are not allowed to make this booking.';
-  if (status === 400) return 'Please double-check your booking details.';
-  if (status >= 500) return 'Booking service is unavailable. Please try again.';
+
+  if (payload && typeof payload === 'object') {
+    const data = payload as Record<string, unknown>;
+
+    if (data.message) return String(data.message);
+    if (data.error) return String(data.error);
+    if (data.detail) return String(data.detail);
+  }
+
+  if (status === 409)
+    return 'That time slot is already booked. Please pick another.';
+  if (status === 401)
+    return 'Your session expired. Please sign in again.';
+  if (status === 403)
+    return 'You are not allowed to make this booking.';
+  if (status === 400)
+    return 'Please double-check your booking details.';
+  if (status >= 500)
+    return 'Booking service is unavailable. Please try again.';
+
   return 'Failed to create booking. Please try again.';
 }
 
-/* ------------------------------------------------------------------ */
-/*  Booking form                                                       */
-/* ------------------------------------------------------------------ */
+const inputClass =
+  'w-full rounded-xl border border-[#E9E2D8] bg-[#FCFBF9] px-4 py-3.5 text-sm text-[#261C16] placeholder:text-[#A69A8E] outline-none transition-all focus:border-[#B58A59] focus:bg-white focus:ring-4 focus:ring-[#B58A59]/10 disabled:opacity-60';
+
+const labelClass =
+  'mb-2 block text-[11px] font-bold uppercase tracking-[0.13em] text-[#76695D]';
+
+function SectionHeading({
+  number,
+  title,
+  description,
+}: {
+  number: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="mb-6 flex items-start gap-3">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F2E8DA] text-xs font-bold text-[#936A3F]">
+        {number}
+      </div>
+      <div>
+        <h2 className="font-display text-xl font-bold text-[#261C16]">
+          {title}
+        </h2>
+        <p className="mt-1 text-sm leading-relaxed text-[#8B7E72]">
+          {description}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function BookPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+
   const salonId = searchParams.get('salonId') ?? '';
   const serviceId = searchParams.get('serviceId') ?? '';
   const cameFromLogin = searchParams.get('welcome') === '1';
   const cancelled = searchParams.get('cancelled') === '1';
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [salon, setSalon] = useState<Salon | null>(null);
   const [service, setService] = useState<Service | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -144,21 +201,20 @@ function BookPageContent() {
 
   useEffect(() => {
     if (!showWelcome) return;
-    const t = setTimeout(() => setShowWelcome(false), 5000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setShowWelcome(false), 5000);
+    return () => clearTimeout(timer);
   }, [showWelcome]);
 
   useEffect(() => {
     if (!showCancelled) return;
-    const t = setTimeout(() => setShowCancelled(false), 8000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setShowCancelled(false), 8000);
+    return () => clearTimeout(timer);
   }, [showCancelled]);
 
-  /* ---------- Auth gate + prefill ---------- */
+  // Authentication and customer prefill
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-
     const token = localStorage.getItem('authToken');
+
     if (!token) {
       const current = window.location.pathname + window.location.search;
       router.replace(
@@ -167,25 +223,26 @@ function BookPageContent() {
       return;
     }
 
-    const storedName = localStorage.getItem('userName') || '';
-    const storedEmail = localStorage.getItem('userEmail') || '';
-    const storedPhone = localStorage.getItem('userPhone') || '';
-
-    setForm((prev) => ({
-      ...prev,
-      customerName: prev.customerName || storedName,
-      customerEmail: prev.customerEmail || storedEmail,
-      customerPhone: prev.customerPhone || storedPhone,
+    setForm((previous) => ({
+      ...previous,
+      customerName:
+        previous.customerName || localStorage.getItem('userName') || '',
+      customerEmail:
+        previous.customerEmail || localStorage.getItem('userEmail') || '',
+      customerPhone:
+        previous.customerPhone || localStorage.getItem('userPhone') || '',
     }));
   }, [router]);
 
-  /* ---------- Load salon + service ---------- */
+  // Load salon and service
   useEffect(() => {
     if (!salonId || !serviceId) {
       setNotFound(true);
       setLoading(false);
       return;
     }
+
+    let active = true;
 
     const load = async () => {
       try {
@@ -194,94 +251,121 @@ function BookPageContent() {
           fetch(`/api/auth/services/salon/${salonId}`, { cache: 'no-store' }),
         ]);
 
-        if (!salonRes.ok) {
+        const salonData = await salonRes.json();
+        if (!active) return;
+
+        // Preserve current salon endpoint behaviour.
+        setSalon(salonData);
+
+        if (!servicesRes.ok) {
           setNotFound(true);
           return;
         }
 
-        const salonData = await salonRes.json();
-        setSalon(salonData);
+        const servicesData = await servicesRes.json();
 
-        if (servicesRes.ok) {
-          const servicesData = await servicesRes.json();
-          const list = Array.isArray(servicesData)
-            ? servicesData
-            : servicesData.data ?? [];
-          const found = list.find((s: Service) => s.id === serviceId);
-          if (!found) {
-            setNotFound(true);
-            return;
-          }
-          setService(found);
-        } else {
+        const list = Array.isArray(servicesData)
+          ? servicesData
+          : servicesData?.data ?? [];
+
+        const found = list.find(
+          (item: Service) => String(item.id) === String(serviceId)
+        );
+
+        if (!found) {
           setNotFound(true);
+          return;
         }
-      } catch (err) {
-        console.error('Failed to load booking data:', err);
-        setNotFound(true);
+
+        setService(found);
+      } catch (loadError) {
+        console.error('Failed to load booking data:', loadError);
+        if (active) setNotFound(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     load();
+
+    return () => {
+      active = false;
+    };
   }, [salonId, serviceId]);
 
-  /* ---------- Cleanup image preview URLs ---------- */
+  // Clean up preview URLs
   useEffect(() => {
     return () => {
       imagePreviews.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [imagePreviews]);
 
-  /* ---------- Handlers ---------- */
   const handleChange = (
-    e: React.ChangeEvent<
+    event: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
     >
   ) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    setForm((previous) => ({
+      ...previous,
+      [event.target.name]: event.target.value,
+    }));
+
     if (error) setError(null);
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files?.length) return;
+
     const incoming = Array.from(files);
+
     if (referenceImages.length + incoming.length > 3) {
       toast.error('You can upload up to 3 reference images.');
+      event.target.value = '';
       return;
     }
-    setReferenceImages((prev) => [...prev, ...incoming]);
-    setImagePreviews((prev) => [
-      ...prev,
-      ...incoming.map((f) => URL.createObjectURL(f)),
+
+    setReferenceImages((previous) => [...previous, ...incoming]);
+
+    setImagePreviews((previous) => [
+      ...previous,
+      ...incoming.map((file) => URL.createObjectURL(file)),
     ]);
+
+    event.target.value = '';
   };
 
   const removeImage = (index: number) => {
     const url = imagePreviews[index];
-    if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
-    setReferenceImages((prev) => prev.filter((_, i) => i !== index));
-    setImagePreviews((prev) => prev.filter((_, i) => i !== index));
+
+    if (url?.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+
+    setReferenceImages((previous) => previous.filter((_, i) => i !== index));
+    setImagePreviews((previous) => previous.filter((_, i) => i !== index));
   };
 
   const validate = (): string | null => {
     if (!form.customerName.trim()) return 'Your name is required';
     if (!form.customerEmail.trim()) return 'Email is required';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.customerEmail))
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.customerEmail)) {
       return 'Enter a valid email';
+    }
+
     if (!form.customerPhone.trim()) return 'Phone number is required';
     if (!form.appointmentDate) return 'Pick a date';
     if (!form.appointmentTime) return 'Pick a time';
+
     return null;
   };
 
-  /* ---------- Submit ---------- */
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
 
     const validationError = validate();
+
     if (validationError) {
       setError(validationError);
       return;
@@ -294,7 +378,10 @@ function BookPageContent() {
 
     try {
       const token = localStorage.getItem('authToken');
-      if (!token) throw new Error('Your session expired. Please sign in again.');
+
+      if (!token) {
+        throw new Error('Your session expired. Please sign in again.');
+      }
 
       const bookingData = {
         salonId: salon.id,
@@ -311,19 +398,26 @@ function BookPageContent() {
       };
 
       let response: Response;
+
       if (referenceImages.length > 0) {
-        const fd = new FormData();
-        fd.append(
+        const formData = new FormData();
+
+        formData.append(
           'booking',
-          new Blob([JSON.stringify(bookingData)], { type: 'application/json' }),
+          new Blob([JSON.stringify(bookingData)], {
+            type: 'application/json',
+          }),
           'booking.json'
         );
-        referenceImages.forEach((img) => fd.append('images', img));
+
+        referenceImages.forEach((image) => {
+          formData.append('images', image);
+        });
 
         response = await fetch('/api/auth/bookings/with-images', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
-          body: fd,
+          body: formData,
         });
       } else {
         response = await fetch('/api/auth/bookings', {
@@ -337,16 +431,19 @@ function BookPageContent() {
       }
 
       const contentType = response.headers.get('content-type') ?? '';
+
       if (!contentType.includes('application/json')) {
-        const text = await response.text();
+        const responseText = await response.text();
+
         throw new Error(
-          text.includes('<!DOCTYPE')
+          responseText.includes('<!DOCTYPE')
             ? 'Booking service unreachable. Please try again.'
             : `Unexpected response (${response.status})`
         );
       }
 
       const booking = await response.json();
+
       if (!response.ok) {
         throw new Error(extractErrorMessage(booking, response.status));
       }
@@ -358,41 +455,48 @@ function BookPageContent() {
       const commissionAmount = Number((amount * commissionRate).toFixed(2));
       const salonPayout = Number((amount - commissionAmount).toFixed(2));
 
-      const stripeRes = await fetch('/api/auth/stripe/create-embedded-session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          userType: 'SALON_BOOKING',
-          bookingId: booking.id,
-          salonId: salon.id,
-          customerEmail: form.customerEmail.trim().toLowerCase(),
-          serviceName: service.name,
-          amount,
-          currency: 'GBP',
-          commissionRate,
-          commissionAmount,
-          salonPayout,
-        }),
-      });
+      const stripeRes = await fetch(
+        '/api/auth/stripe/create-embedded-session',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            userType: 'SALON_BOOKING',
+            bookingId: booking.id,
+            salonId: salon.id,
+            customerEmail: form.customerEmail.trim().toLowerCase(),
+            serviceName: service.name,
+            amount,
+            currency: 'GBP',
+            commissionRate,
+            commissionAmount,
+            salonPayout,
+          }),
+        }
+      );
 
       if (!stripeRes.ok) {
-        const stripeErr = await stripeRes.json().catch(() => ({}));
+        const stripeError = await stripeRes.json().catch(() => ({}));
         throw new Error(
-          stripeErr?.error || 'Failed to start payment. Please try again.'
+          stripeError?.error || 'Failed to start payment. Please try again.'
         );
       }
 
       const stripeData = await stripeRes.json();
+
       setClientSecret(stripeData.clientSecret);
       setCheckoutSessionId(stripeData.sessionId);
 
       toast.success('Booking saved — complete payment to confirm.');
-    } catch (err) {
+    } catch (submitError) {
       const message =
-        err instanceof Error ? err.message : 'Failed to create booking';
+        submitError instanceof Error
+          ? submitError.message
+          : 'Failed to create booking';
+
       setError(message);
       toast.error(message);
     } finally {
@@ -402,18 +506,25 @@ function BookPageContent() {
 
   const handlePaymentComplete = () => {
     if (!checkoutSessionId) return;
+
     router.push(`/book/success?session_id=${checkoutSessionId}`);
   };
 
-  /* ---------- Loading ---------- */
+  const selectedImage = service
+    ? resolveImageUrl(service.serviceImages?.[0])
+    : null;
+
+  // Loading state
   if (loading) {
     return (
       <>
         <Header />
-        <main className="min-h-screen bg-espresso-50 py-12 px-4">
-          <div className="container-custom text-center py-24">
-            <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-espresso-200 border-t-primary-500 mx-auto" />
-            <p className="text-espresso-500 mt-4 text-sm">Loading booking…</p>
+        <main className="min-h-screen bg-[#F8F6F2] px-4 py-24">
+          <div className="mx-auto max-w-5xl text-center">
+            <div className="mx-auto h-11 w-11 animate-spin rounded-full border-[3px] border-[#E8DED1] border-t-[#A8794E]" />
+            <p className="mt-5 text-sm text-[#817469]">
+              Preparing your booking experience...
+            </p>
           </div>
         </main>
         <Footer />
@@ -421,28 +532,35 @@ function BookPageContent() {
     );
   }
 
-  /* ---------- Not found ---------- */
+  // Not found state
   if (notFound || !salon || !service) {
     return (
       <>
         <Header />
-        <main className="min-h-screen bg-espresso-50 py-12 px-4">
-          <div className="container-custom max-w-md mx-auto text-center py-24">
-            <div className="w-16 h-16 mx-auto mb-5 rounded-2xl bg-espresso-50 border border-espresso-100 flex items-center justify-center text-3xl">
-              🔍
+        <main className="flex min-h-[70vh] items-center justify-center bg-[#F8F6F2] px-4 py-20">
+          <div className="max-w-md text-center">
+            <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#E9E0D5] bg-white text-[#A8794E] shadow-sm">
+              <Scissors size={27} />
             </div>
-            <h1 className="text-2xl font-display font-bold text-espresso-950">
-              Booking not available
-            </h1>
-            <p className="text-espresso-500 mt-2 text-sm">
-              The salon or service you&apos;re trying to book doesn&apos;t exist
-              or is no longer available.
+
+            <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-[#A8794E]">
+              KrownBraids appointments
             </p>
+
+            <h1 className="font-display text-3xl font-bold text-[#261C16]">
+              Booking unavailable
+            </h1>
+
+            <p className="mt-3 text-sm leading-7 text-[#817469]">
+              We couldn&apos;t load this salon or service. It may have been
+              removed or is temporarily unavailable.
+            </p>
+
             <Link
               href="/salons"
-              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 bg-espresso-950 text-white font-medium text-sm rounded-xl hover:bg-primary-500 hover:text-espresso-950 transition-all"
+              className="mt-8 inline-flex items-center gap-2 rounded-xl bg-[#261C16] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#A8794E]"
             >
-              Browse salons
+              Explore salons <ArrowRight size={16} />
             </Link>
           </div>
         </main>
@@ -451,46 +569,61 @@ function BookPageContent() {
     );
   }
 
-  /* ---------- Payment step ---------- */
+  // Payment state
   if (clientSecret) {
     return (
       <>
         <Header />
-        <main className="min-h-screen bg-espresso-50 py-12 px-4">
-          <div className="container-custom max-w-2xl">
-            <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-primary-50 border border-primary-200">
-              <div className="w-9 h-9 rounded-xl bg-white border border-primary-100 flex items-center justify-center flex-shrink-0 shadow-sm">
-                <Lock className="w-4 h-4 text-primary-600" />
-              </div>
+        <main className="min-h-screen bg-[#F8F6F2] px-4 py-12 sm:py-16">
+          <div className="mx-auto max-w-2xl">
+            <Link
+              href={`/salons/${salon.id}`}
+              className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-[#817469] transition hover:text-[#A8794E]"
+            >
+              <ArrowLeft size={16} /> Back to salon
+            </Link>
+
+            <div className="mb-7">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#A8794E]">
+                Final step
+              </p>
+              <h1 className="mt-2 font-display text-3xl font-bold text-[#261C16] sm:text-4xl">
+                Complete your booking
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-[#817469]">
+                Your appointment request has been saved. Complete your payment
+                securely to continue.
+              </p>
+            </div>
+
+            <div className="mb-6 flex items-start gap-3 rounded-2xl border border-[#E9D9C4] bg-[#F4EBDD] p-5">
+              <CheckCircle2 className="mt-0.5 shrink-0 text-[#987044]" size={21} />
               <div>
-                <p className="text-sm font-semibold text-espresso-950">
-                  Almost done — confirm your payment
+                <p className="text-sm font-bold text-[#493522]">
+                  Booking #{createdBookingId} saved
                 </p>
-                <p className="text-xs text-espresso-600 mt-0.5">
-                  Your booking #{createdBookingId} is saved. Complete payment
-                  below to confirm it.
+                <p className="mt-1 text-xs leading-5 text-[#806B55]">
+                  Please finish the secure payment step below.
                 </p>
               </div>
             </div>
 
-            <div className="bg-white rounded-3xl border border-espresso-100 overflow-hidden shadow-[0_20px_60px_-15px_rgba(42,34,31,0.1)]">
-              <div className="p-6 sm:p-8">
-                <EmbeddedCheckoutProvider
-                  stripe={stripePromise}
-                  options={{
-                    clientSecret,
-                    onComplete: handlePaymentComplete,
-                  }}
-                >
-                  <EmbeddedCheckout />
-                </EmbeddedCheckoutProvider>
-              </div>
+            <div className="overflow-hidden rounded-3xl border border-[#EAE3D9] bg-white p-5 shadow-[0_18px_60px_-25px_rgba(38,28,22,0.2)] sm:p-8">
+              <EmbeddedCheckoutProvider
+                stripe={stripePromise}
+                options={{
+                  clientSecret,
+                  onComplete: handlePaymentComplete,
+                }}
+              >
+                <EmbeddedCheckout />
+              </EmbeddedCheckoutProvider>
             </div>
 
-            <p className="text-xs text-espresso-500 text-center mt-6">
-              Secure payment powered by Stripe. Your card details never
-              touch our servers.
-            </p>
+            <div className="mt-6 flex items-center justify-center gap-2 text-xs text-[#8B7E72]">
+              <ShieldCheck size={15} />
+              Secure payment powered by Stripe
+            </div>
           </div>
         </main>
         <Footer />
@@ -498,441 +631,604 @@ function BookPageContent() {
     );
   }
 
-  /* ---------- Main form ---------- */
-  const inputClass =
-    'w-full pl-11 pr-4 py-3.5 bg-espresso-50 border border-espresso-200 rounded-xl text-espresso-950 placeholder-espresso-400 focus:border-primary-400 focus:ring-4 focus:ring-primary-500/15 transition-all outline-none text-sm';
-  const labelClass = 'block text-sm font-semibold text-espresso-900 mb-1.5';
-  const iconClass =
-    'absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-espresso-400';
-  const selectClass =
-    'w-full pl-11 pr-10 py-3.5 bg-espresso-50 border border-espresso-200 rounded-xl text-espresso-950 focus:border-primary-400 focus:ring-4 focus:ring-primary-500/15 transition-all outline-none text-sm appearance-none cursor-pointer';
+  const showServiceImage = Boolean(selectedImage) && !serviceImageError;
 
   return (
     <>
       <Header />
 
-      <main className="min-h-screen bg-espresso-50 py-12 px-4">
-        <div className="container-custom max-w-5xl">
-          <Link
-            href={`/salons/${salon.id}`}
-            className="inline-flex items-center gap-1.5 text-sm text-espresso-500 hover:text-espresso-950 font-medium transition-colors mb-6"
+      <main className="min-h-screen bg-[#F8F6F2] pb-20">
+
+        {/* Booking progress - directly underneath the main header */}
+        <div className="mx-auto max-w-6xl px-4 pt-6">
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#A8794E]">
+              Your appointment
+            </p>
+
+            <span className="flex items-center gap-2 rounded-full border border-[#E9E0D5] bg-white px-3 py-2 text-[10px] font-semibold text-[#77695D]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#A8794E]" />
+              Step 1 of 2
+            </span>
+          </div>
+
+          <div
+            className="mt-4 h-1 overflow-hidden rounded-full bg-[#E9E0D5]"
+            role="progressbar"
+            aria-label="Booking progress"
+            aria-valuenow={50}
+            aria-valuemin={0}
+            aria-valuemax={100}
           >
-            <ArrowLeft className="w-4 h-4" />
-            Back to {salon.name}
-          </Link>
+            <div className="h-full w-1/2 rounded-full bg-[#A8794E]" />
+          </div>
+        </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-            <div className="lg:col-span-3">
-              {/* Cancelled banner */}
-              {showCancelled && (
-                <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200">
-                  <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
-                  <div className="flex-1">
-                    <p className="text-sm font-semibold text-amber-800">
-                      Payment was cancelled
-                    </p>
-                    <p className="text-xs text-amber-700/80 mt-0.5">
-                      Your booking is saved but not confirmed. Try payment
-                      again below.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setShowCancelled(false)}
-                    className="p-1 text-amber-600 hover:text-amber-800"
-                    aria-label="Dismiss"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
+        <div className="mx-auto max-w-6xl px-4 pt-7">
 
-              {/* Welcome back banner */}
-              {showWelcome && (
-                <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
-                  <div className="w-9 h-9 rounded-xl bg-white border border-emerald-200 flex items-center justify-center flex-shrink-0">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-emerald-800">
-                      Welcome back — your booking is ready.
-                    </p>
-                    <p className="text-xs text-emerald-700/80 mt-0.5">
-                      Fill in your details below to confirm your appointment.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowWelcome(false)}
-                    className="p-1 text-emerald-600 hover:text-emerald-800 transition-colors"
-                    aria-label="Dismiss"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-
-              <div className="mb-8">
-                <p className="text-xs font-semibold tracking-[0.15em] text-primary-600 uppercase mb-2">
-                  New booking
+          {/* Alerts */}
+          {showCancelled && (
+            <div className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+              <AlertCircle size={18} className="mt-0.5 shrink-0 text-amber-700" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-amber-900">
+                  Payment was cancelled
                 </p>
-                <h1 className="text-3xl sm:text-4xl font-display font-bold text-espresso-950">
-                  Book your appointment
-                </h1>
-                <p className="text-espresso-500 mt-2">
-                  Fill in your details and complete payment to confirm your
-                  appointment at {salon.name}.
+                <p className="mt-1 text-xs leading-5 text-amber-800">
+                  Your booking request may be saved but is not confirmed.
+                  Please continue with payment when you&apos;re ready.
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowCancelled(false)}
+                aria-label="Dismiss message"
+                className="text-amber-700"
+              >
+                <X size={17} />
+              </button>
+            </div>
+          )}
 
-              <form onSubmit={handleSubmit} className="space-y-6">
-                {/* Your details */}
-                <div className="bg-white rounded-2xl border border-espresso-100 p-6 space-y-5 shadow-[0_20px_60px_-15px_rgba(42,34,31,0.05)]">
-                  <h2 className="font-display font-bold text-espresso-950 text-lg">
-                    Your details
-                  </h2>
+          {showWelcome && (
+            <div className="mb-5 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+              <CheckCircle2 size={19} className="mt-0.5 shrink-0 text-emerald-700" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-emerald-900">
+                  Welcome back!
+                </p>
+                <p className="mt-1 text-xs text-emerald-800">
+                  Your booking is ready. Complete the details below.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWelcome(false)}
+                aria-label="Dismiss message"
+                className="text-emerald-700"
+              >
+                <X size={17} />
+              </button>
+            </div>
+          )}
 
-                  <div>
-                    <label htmlFor="customerName" className={labelClass}>
-                      Full name
-                    </label>
-                    <div className="relative">
-                      <User className={iconClass} />
-                      <input
-                        id="customerName"
-                        name="customerName"
-                        type="text"
-                        autoComplete="name"
-                        value={form.customerName}
-                        onChange={handleChange}
-                        placeholder="Your full name"
-                        className={inputClass}
-                        disabled={submitting}
-                      />
-                    </div>
-                  </div>
+          <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[1fr_370px] lg:gap-9">
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Booking form */}
+            <div className="min-w-0">
+
+              {/* Form heading - progress indicator has moved above */}
+              <div className="mb-7">
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#A8794E]">
+                  Appointment details
+                </p>
+                <h2 className="mt-1 font-display text-2xl font-bold text-[#261C16] sm:text-3xl">
+                  Book your appointment
+                </h2>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-5">
+
+                {/* Customer details */}
+                <section className="rounded-2xl border border-[#EAE3D9] bg-white p-5 shadow-[0_8px_30px_-24px_rgba(38,28,22,0.25)] sm:p-7">
+                  <SectionHeading
+                    number="01"
+                    title="Your details"
+                    description="Let the salon know who they're welcoming."
+                  />
+
+                  <div className="space-y-5">
                     <div>
-                      <label htmlFor="customerEmail" className={labelClass}>
-                        Email
+                      <label htmlFor="customerName" className={labelClass}>
+                        Full name
                       </label>
                       <div className="relative">
-                        <Mail className={iconClass} />
+                        <UserRound
+                          size={17}
+                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#A99B8E]"
+                        />
                         <input
-                          id="customerEmail"
-                          name="customerEmail"
-                          type="email"
-                          autoComplete="email"
-                          value={form.customerEmail}
+                          id="customerName"
+                          name="customerName"
+                          type="text"
+                          autoComplete="name"
+                          value={form.customerName}
                           onChange={handleChange}
-                          placeholder="you@example.com"
-                          className={inputClass}
+                          placeholder="Enter your full name"
+                          className={`${inputClass} pl-11`}
                           disabled={submitting}
                         />
                       </div>
                     </div>
-                    <div>
-                      <label htmlFor="customerPhone" className={labelClass}>
-                        Phone
-                      </label>
-                      <div className="relative">
-                        <Phone className={iconClass} />
-                        <input
-                          id="customerPhone"
-                          name="customerPhone"
-                          type="tel"
-                          autoComplete="tel"
-                          value={form.customerPhone}
-                          onChange={handleChange}
-                          placeholder="+44 74828 12345"
-                          className={inputClass}
-                          disabled={submitting}
-                        />
+
+                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="customerEmail" className={labelClass}>
+                          Email address
+                        </label>
+                        <div className="relative">
+                          <Mail
+                            size={17}
+                            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#A99B8E]"
+                          />
+                          <input
+                            id="customerEmail"
+                            name="customerEmail"
+                            type="email"
+                            autoComplete="email"
+                            value={form.customerEmail}
+                            onChange={handleChange}
+                            placeholder="you@example.com"
+                            className={`${inputClass} pl-11`}
+                            disabled={submitting}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="customerPhone" className={labelClass}>
+                          Phone number
+                        </label>
+                        <div className="relative">
+                          <Phone
+                            size={17}
+                            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#A99B8E]"
+                          />
+                          <input
+                            id="customerPhone"
+                            name="customerPhone"
+                            type="tel"
+                            autoComplete="tel"
+                            value={form.customerPhone}
+                            onChange={handleChange}
+                            placeholder="+44 7000 000000"
+                            className={`${inputClass} pl-11`}
+                            disabled={submitting}
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
+                </section>
 
-                {/* Date & time */}
-                <div className="bg-white rounded-2xl border border-espresso-100 p-6 space-y-5 shadow-[0_20px_60px_-15px_rgba(42,34,31,0.05)]">
-                  <h2 className="font-display font-bold text-espresso-950 text-lg">
-                    Date and time
-                  </h2>
+                {/* Appointment date and time */}
+                <section className="rounded-2xl border border-[#EAE3D9] bg-white p-5 shadow-[0_8px_30px_-24px_rgba(38,28,22,0.25)] sm:p-7">
+                  <SectionHeading
+                    number="02"
+                    title="Choose your time"
+                    description="Select the date and preferred appointment time."
+                  />
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     <div>
                       <label htmlFor="appointmentDate" className={labelClass}>
-                        Date
+                        Appointment date
                       </label>
                       <div className="relative">
-                        <Calendar className={iconClass} />
+                        <CalendarDays
+                          size={17}
+                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#A99B8E]"
+                        />
                         <select
                           id="appointmentDate"
                           name="appointmentDate"
                           value={form.appointmentDate}
                           onChange={handleChange}
-                          className={selectClass}
+                          className={`${inputClass} cursor-pointer appearance-none pl-11 pr-10`}
                           disabled={submitting}
                         >
-                          <option value="">Select a date…</option>
-                          {dateOptions.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
+                          <option value="">Choose a date</option>
+                          {dateOptions.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
                             </option>
                           ))}
                         </select>
-                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-espresso-400 pointer-events-none" />
+                        <ChevronDown
+                          size={16}
+                          className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#A99B8E]"
+                        />
                       </div>
                     </div>
 
                     <div>
                       <label htmlFor="appointmentTime" className={labelClass}>
-                        Time
+                        Preferred time
                       </label>
                       <div className="relative">
-                        <Clock className={iconClass} />
+                        <Clock3
+                          size={17}
+                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#A99B8E]"
+                        />
                         <select
                           id="appointmentTime"
                           name="appointmentTime"
                           value={form.appointmentTime}
                           onChange={handleChange}
-                          className={selectClass}
+                          className={`${inputClass} cursor-pointer appearance-none pl-11 pr-10`}
                           disabled={submitting}
                         >
-                          <option value="">Select a time…</option>
-                          {timeOptions.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
+                          <option value="">Choose a time</option>
+                          {timeOptions.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
                             </option>
                           ))}
                         </select>
-                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-espresso-400 pointer-events-none" />
+                        <ChevronDown
+                          size={16}
+                          className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#A99B8E]"
+                        />
                       </div>
                     </div>
                   </div>
 
-                  <p className="text-xs text-espresso-500">
-                    The salon will confirm availability. If the slot isn&apos;t
-                    free, they&apos;ll suggest alternatives.
-                  </p>
-                </div>
-
-                {/* Try-on images */}
-                <div className="bg-white rounded-2xl border border-espresso-100 p-6 space-y-4 shadow-[0_20px_60px_-15px_rgba(42,34,31,0.05)]">
-                  <div>
-                    <h2 className="font-display font-bold text-espresso-950 text-lg">
-                      Try-on reference
-                    </h2>
-                    <p className="text-xs text-espresso-500 mt-1">
-                      Upload a photo of the style you want — from the try-on or
-                      anywhere else. Optional, up to 3 images.
+                  <div className="mt-5 flex items-start gap-3 rounded-xl bg-[#F8F5F0] p-4">
+                    <Clock3 size={17} className="mt-0.5 shrink-0 text-[#A8794E]" />
+                    <p className="text-xs leading-6 text-[#817469]">
+                      Your preferred time is subject to salon availability.
+                      The salon can confirm or suggest another time if needed.
                     </p>
                   </div>
+                </section>
 
-                  <div className="flex flex-wrap gap-3">
-                    {imagePreviews.map((preview, index) => (
-                      <div
-                        key={index}
-                        className="relative w-24 h-24 rounded-xl overflow-hidden border border-espresso-100 group"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={preview}
-                          alt={`Reference ${index + 1}`}
-                          className="w-full h-full object-cover"
-                        />
+                {/* Reference images */}
+                <section className="rounded-2xl border border-[#EAE3D9] bg-white p-5 shadow-[0_8px_30px_-24px_rgba(38,28,22,0.25)] sm:p-7">
+                  <SectionHeading
+                    number="03"
+                    title="Your inspiration"
+                    description="Share a reference image to help communicate the style you want."
+                  />
+
+                  <div className="rounded-xl border border-dashed border-[#DCCDBB] bg-[#FCFAF7] p-5">
+                    <div className="mb-4 flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F1E7DA] text-[#A8794E]">
+                        <Camera size={19} />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-[#382A20]">
+                          Style reference photos
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#918477]">
+                          Optional · Up to 3 images
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-3">
+                      {imagePreviews.map((preview, index) => (
+                        <div
+                          key={`${preview}-${index}`}
+                          className="group relative h-24 w-24 overflow-hidden rounded-xl border border-[#EAE3D9] bg-white"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={preview}
+                            alt={`Style reference ${index + 1}`}
+                            className="h-full w-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeImage(index)}
+                            aria-label={`Remove reference image ${index + 1}`}
+                            className="absolute right-1.5 top-1.5 rounded-full bg-[#261C16]/85 p-1.5 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      ))}
+
+                      {imagePreviews.length < 3 && (
                         <button
                           type="button"
-                          onClick={() => removeImage(index)}
-                          className="absolute top-1 right-1 p-1 rounded-full bg-espresso-950/80 text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                          aria-label="Remove image"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="flex h-24 w-24 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#D6C5B1] bg-white text-[#9B8269] transition hover:border-[#A8794E] hover:bg-[#F8F3EC] hover:text-[#805B38]"
                         >
-                          <X className="w-3 h-3" />
+                          <ImagePlus size={21} />
+                          <span className="text-[10px] font-bold uppercase tracking-wider">
+                            Add photo
+                          </span>
                         </button>
-                      </div>
-                    ))}
+                      )}
+                    </div>
 
-                    {imagePreviews.length < 3 && (
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="w-24 h-24 rounded-xl border-2 border-dashed border-espresso-200 hover:border-primary-400 transition-colors flex flex-col items-center justify-center gap-1 text-espresso-500 hover:text-primary-600"
-                      >
-                        <ImagePlus className="w-5 h-5" />
-                        <span className="text-[10px] font-medium">Add</span>
-                      </button>
-                    )}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleImageChange}
+                      className="hidden"
+                    />
                   </div>
-
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={handleImageChange}
-                    className="hidden"
-                  />
-                </div>
+                </section>
 
                 {/* Notes */}
-                <div className="bg-white rounded-2xl border border-espresso-100 p-6 space-y-4 shadow-[0_20px_60px_-15px_rgba(42,34,31,0.05)]">
-                  <h2 className="font-display font-bold text-espresso-950 text-lg">
-                    Notes for the salon
-                  </h2>
+                <section className="rounded-2xl border border-[#EAE3D9] bg-white p-5 shadow-[0_8px_30px_-24px_rgba(38,28,22,0.25)] sm:p-7">
+                  <SectionHeading
+                    number="04"
+                    title="Anything else?"
+                    description="Add any helpful information for the salon."
+                  />
+
+                  <label htmlFor="notes" className={labelClass}>
+                    Notes for the salon{' '}
+                    <span className="font-normal normal-case tracking-normal">
+                      (optional)
+                    </span>
+                  </label>
 
                   <div className="relative">
-                    <MessageSquare className="absolute left-3.5 top-4 w-4 h-4 text-espresso-400" />
+                    <MessageSquare
+                      size={17}
+                      className="pointer-events-none absolute left-4 top-4 text-[#A99B8E]"
+                    />
                     <textarea
+                      id="notes"
                       name="notes"
                       rows={4}
                       value={form.notes}
                       onChange={handleChange}
-                      placeholder="Hair length, allergies, what you're after, questions…"
-                      className={`${inputClass} resize-none pt-3.5`}
+                      placeholder="Tell the salon about your preferred style, hair length, or any questions..."
+                      className={`${inputClass} resize-none pl-11`}
                       disabled={submitting}
                     />
                   </div>
-                </div>
+                </section>
 
-                {/* Error */}
+                {/* Form error */}
                 {error && (
-                  <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 rounded-xl">
-                    <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                    <p className="text-sm text-red-700 font-medium">{error}</p>
+                  <div
+                    role="alert"
+                    className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4"
+                  >
+                    <AlertCircle
+                      size={18}
+                      className="mt-0.5 shrink-0 text-red-600"
+                    />
+                    <p className="text-sm leading-6 text-red-700">{error}</p>
                   </div>
                 )}
 
                 {/* Submit */}
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-4 bg-espresso-950 text-white font-bold rounded-xl transition-all hover:bg-primary-500 hover:text-espresso-950 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-espresso-950/10"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      Preparing payment…
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-4 h-4" />
-                      Continue to payment
-                    </>
-                  )}
-                </button>
+                <div className="rounded-2xl border border-[#E9E0D5] bg-white p-5 sm:p-6">
+                  <div className="mb-5 flex items-start gap-3">
+                    <ShieldCheck
+                      size={20}
+                      className="mt-0.5 shrink-0 text-[#A8794E]"
+                    />
+                    <div>
+                      <p className="text-sm font-bold text-[#382A20]">
+                        Secure checkout
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-[#918477]">
+                        Your payment is processed securely through Stripe.
+                      </p>
+                    </div>
+                  </div>
 
-                <p className="text-xs text-espresso-500 text-center">
-                  You&apos;ll be asked to pay £{service.amount} securely via
-                  Stripe. {salon.name} receives the booking instantly.
-                </p>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="group flex w-full items-center justify-center gap-3 rounded-xl bg-[#261C16] px-6 py-4 text-sm font-bold text-white shadow-lg shadow-[#261C16]/10 transition duration-300 hover:-translate-y-0.5 hover:bg-[#A8794E] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader2 size={18} className="animate-spin" />
+                        Preparing your payment...
+                      </>
+                    ) : (
+                      <>
+                        <LockKeyhole size={17} />
+                        Continue to secure payment
+                        <ArrowRight
+                          size={17}
+                          className="transition-transform group-hover:translate-x-1"
+                        />
+                      </>
+                    )}
+                  </button>
+
+                  <p className="mt-4 text-center text-[11px] leading-5 text-[#918477]">
+                    By continuing, you agree to proceed with this appointment
+                    request and its payment.
+                  </p>
+                </div>
               </form>
             </div>
 
-            {/* ───── Summary sidebar ───── */}
-            <div className="lg:col-span-2">
-              <div className="bg-white rounded-2xl border border-espresso-100 overflow-hidden sticky top-24 shadow-[0_20px_60px_-15px_rgba(42,34,31,0.1)]">
-                {(() => {
-                  const imgSrc = resolveImageUrl(service.serviceImages?.[0]);
-                  const showImg = Boolean(imgSrc) && !serviceImageError;
+            {/* Booking summary */}
+            <aside className="min-w-0 lg:sticky lg:top-24">
+              <div className="overflow-hidden rounded-2xl border border-[#EAE3D9] bg-white shadow-[0_15px_45px_-25px_rgba(38,28,22,0.3)]">
+                <div className="border-b border-[#EAE3D9] px-6 py-5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#A8794E]">
+                    Your selection
+                  </p>
+                  <h2 className="mt-1 font-display text-xl font-bold text-[#261C16]">
+                    Booking summary
+                  </h2>
+                </div>
 
-                  return (
-                    <div className="relative aspect-[4/3] bg-espresso-50 overflow-hidden">
-                      {showImg ? (
-                        <Image
-                          src={imgSrc}
-                          alt={service.name}
-                          fill
-                          className="object-cover"
-                          sizes="(max-width: 1024px) 100vw, 400px"
-                          onError={() => setServiceImageError(true)}
-                          unoptimized
-                        />
-                      ) : (
-                        <div className="absolute inset-0 flex items-center justify-center text-espresso-300">
-                          <ImagePlus className="w-10 h-10" />
-                        </div>
-                      )}
+                <div className="relative aspect-[4/3] overflow-hidden bg-[#F3EEE7]">
+                  {showServiceImage ? (
+                    <Image
+                      src={selectedImage!}
+                      alt={service.name}
+                      fill
+                      priority
+                      fetchPriority="high"
+                      sizes="(max-width: 1024px) 100vw, 370px"
+                      className="object-cover"
+                      onError={() => setServiceImageError(true)}
+                      unoptimized
+                    />
+                  ) : (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-[#B5A694]">
+                      <Scissors size={36} strokeWidth={1.2} />
+                      <span className="mt-3 text-[10px] font-bold uppercase tracking-[0.15em]">
+                        KrownBraids
+                      </span>
                     </div>
-                  );
-                })()}
+                  )}
 
-                <div className="p-6 space-y-4">
+                  <div className="absolute bottom-4 left-4 rounded-full border border-white/20 bg-[#261C16]/75 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-md">
+                    Selected service
+                  </div>
+                </div>
+
+                <div className="space-y-6 p-6">
                   <div>
-                    <p className="text-xs font-semibold tracking-[0.15em] text-primary-600 uppercase mb-2">
-                      You&apos;re booking
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A8794E]">
+                      Service
                     </p>
-                    <h3 className="text-lg font-display font-bold text-espresso-950">
+                    <h3 className="mt-2 font-display text-2xl font-bold text-[#261C16]">
                       {service.name}
                     </h3>
                     {service.category && (
-                      <p className="text-xs text-espresso-500 mt-0.5">
+                      <p className="mt-1 text-xs text-[#918477]">
                         {service.category}
                       </p>
                     )}
                   </div>
 
-                  <div className="pt-4 border-t border-espresso-100 space-y-2 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-espresso-500">Price</span>
-                      <span className="font-display font-bold text-espresso-950">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-xl bg-[#F8F6F2] p-4">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#918477]">
+                        Price
+                      </p>
+                      <p className="mt-2 font-display text-2xl font-bold text-[#261C16]">
                         £{service.amount}
-                      </span>
+                      </p>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-espresso-500">Duration</span>
-                      <span className="text-espresso-950 font-medium">
-                        {service.durationMinutes} min
-                      </span>
+                    <div className="rounded-xl bg-[#F8F6F2] p-4">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#918477]">
+                        Duration
+                      </p>
+                      <p className="mt-2 font-display text-2xl font-bold text-[#261C16]">
+                        {service.durationMinutes}
+                        <span className="ml-1 text-xs font-medium text-[#918477]">
+                          min
+                        </span>
+                      </p>
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-espresso-100">
-                    <p className="text-xs font-semibold text-espresso-500 uppercase tracking-wide mb-2">
-                      At
+                  <div className="border-t border-[#EEE8E0] pt-5">
+                    <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#A8794E]">
+                      Salon
                     </p>
+
                     <Link
                       href={`/salons/${salon.id}`}
-                      className="block group"
+                      className="group flex items-start gap-3"
                     >
-                      <p className="font-semibold text-espresso-950 group-hover:text-primary-600 transition-colors">
-                        {salon.name}
-                      </p>
-                      {(salon.city || salon.country) && (
-                        <div className="flex items-center gap-1 mt-1">
-                          <MapPin className="w-3 h-3 text-espresso-400 flex-shrink-0" />
-                          <p className="text-xs text-espresso-500">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F2E8DA] text-[#A8794E]">
+                        <Scissors size={18} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-[#382A20] transition group-hover:text-[#A8794E]">
+                          {salon.name}
+                        </p>
+
+                        {(salon.city || salon.country) && (
+                          <p className="mt-1 flex items-center gap-1 text-xs text-[#918477]">
+                            <MapPin size={12} />
                             {[salon.city, salon.country]
                               .filter(Boolean)
                               .join(', ')}
                           </p>
-                        </div>
-                      )}
+                        )}
+                      </div>
+                      <ArrowRight
+                        size={15}
+                        className="ml-auto mt-1 shrink-0 text-[#B8A99A] transition group-hover:translate-x-1 group-hover:text-[#A8794E]"
+                      />
                     </Link>
                   </div>
 
-                  {form.appointmentDate && form.appointmentTime && (
-                    <div className="pt-4 border-t border-espresso-100">
-                      <p className="text-xs font-semibold text-espresso-500 uppercase tracking-wide mb-2">
-                        When
-                      </p>
-                      <p className="text-sm text-espresso-950 font-medium">
-                        {new Date(
-                          form.appointmentDate + 'T00:00:00'
-                        ).toLocaleDateString('en-GB', {
-                          weekday: 'short',
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </p>
-                      <p className="text-sm text-espresso-500">
-                        at {form.appointmentTime}
-                      </p>
+                  <div className="border-t border-[#EEE8E0] pt-5">
+                    <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#A8794E]">
+                      Appointment
+                    </p>
+
+                    {form.appointmentDate && form.appointmentTime ? (
+                      <div className="rounded-xl bg-[#F8F6F2] p-4">
+                        <p className="text-sm font-bold text-[#382A20]">
+                          {new Date(
+                            `${form.appointmentDate}T00:00:00`
+                          ).toLocaleDateString('en-GB', {
+                            weekday: 'long',
+                            day: 'numeric',
+                            month: 'long',
+                            year: 'numeric',
+                          })}
+                        </p>
+                        <p className="mt-1 flex items-center gap-2 text-xs text-[#817469]">
+                          <Clock3 size={13} />
+                          {form.appointmentTime}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-[#DED4C8] bg-[#FCFAF7] p-4">
+                        <p className="text-xs leading-5 text-[#918477]">
+                          Your selected date and time will appear here.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="border-t border-[#EEE8E0] pt-5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-[#817469]">
+                        Total
+                      </span>
+                      <span className="font-display text-2xl font-bold text-[#261C16]">
+                        £{service.amount}
+                      </span>
                     </div>
-                  )}
+                    <p className="mt-2 text-[10px] leading-5 text-[#A09589]">
+                      Final payment is handled securely through Stripe.
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
+
+              <div className="mt-4 flex items-start gap-3 rounded-2xl border border-[#EAE3D9] bg-white p-4">
+                <ShieldCheck
+                  size={19}
+                  className="mt-0.5 shrink-0 text-[#A8794E]"
+                />
+                <div>
+                  <p className="text-xs font-bold text-[#382A20]">
+                    Your booking, protected
+                  </p>
+                  <p className="mt-1 text-[11px] leading-5 text-[#918477]">
+                    Your payment details are handled by Stripe&apos;s secure
+                    checkout.
+                  </p>
+                </div>
+              </div>
+            </aside>
           </div>
         </div>
       </main>
@@ -942,19 +1238,18 @@ function BookPageContent() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Page shell                                                         */
-/* ------------------------------------------------------------------ */
-
 export default function BookPage() {
   return (
     <Suspense
       fallback={
         <>
           <Header />
-          <main className="min-h-screen bg-espresso-50 py-12 px-4">
-            <div className="container-custom text-center py-24">
-              <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-espresso-200 border-t-primary-500 mx-auto" />
+          <main className="min-h-[70vh] bg-[#F8F6F2] px-4 py-24">
+            <div className="mx-auto max-w-5xl text-center">
+              <div className="mx-auto h-11 w-11 animate-spin rounded-full border-[3px] border-[#E8DED1] border-t-[#A8794E]" />
+              <p className="mt-5 text-sm text-[#817469]">
+                Preparing your booking experience...
+              </p>
             </div>
           </main>
           <Footer />

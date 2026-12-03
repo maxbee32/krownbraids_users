@@ -226,7 +226,7 @@ export default function ContactPage() {
                 </ul>
               </div>
 
-              <div className="bg-white rounded-2xl border border-espresso-100 p-6 shadow-[0_20px_60px_-15px_rgba(42,34,31,0.05)]">
+              {/* <div className="bg-white rounded-2xl border border-espresso-100 p-6 shadow-[0_20px_60px_-15px_rgba(42,34,31,0.05)]">
                 <h2 className="font-display font-bold text-espresso-950 text-lg mb-4">
                   Follow along
                 </h2>
@@ -271,7 +271,7 @@ export default function ContactPage() {
                 <p className="text-xs text-espresso-500 mt-4 leading-relaxed">
                   Fastest replies happen on Instagram DMs — we see them first.
                 </p>
-              </div>
+              </div> */}
 
               <div className="bg-primary-50 rounded-2xl border border-primary-200 p-5">
                 <p className="text-sm font-semibold text-espresso-950 mb-1">

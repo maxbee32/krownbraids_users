@@ -1,22 +1,24 @@
-// app/components/MarketplaceSection.tsx
-'use client';
 
-import { useState, useEffect } from 'react';
-import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+"use client";
+
+import { useState, useEffect } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   Heart,
   Star,
   Sparkles,
   ShoppingBag,
   ChevronRight,
-} from 'lucide-react';
-import toast from 'react-hot-toast';
+  ArrowUpRight,
+  ArrowRight,
+} from "lucide-react";
+import toast from "react-hot-toast";
 
 interface Product {
   id: string;
   name: string;
-  category: string;     // will be empty string if backend doesn't send one
+  category: string;
   price: number;
   description: string;
   image: string;
@@ -26,28 +28,31 @@ interface Product {
   isTrending: boolean;
 }
 
-// Universal image URL cleaner
 const proxyImageUrl = (url: string | null | undefined): string => {
-  if (!url) return '/assets/img/placeholder.jpg';
-  if (url.startsWith('blob:') || url.startsWith('data:')) return url;
-  if (url.startsWith('/api/uploads/')) return url;
-  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  if (!url) return "/assets/img/placeholder.jpg";
+  if (url.startsWith("blob:") || url.startsWith("data:")) return url;
+  if (url.startsWith("/api/uploads/")) return url;
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
 
   const prefixed = url.match(
     /(?:products|suppliers)\/([^/]+)\/([^/]+\.(?:jpe?g|png|webp|gif|avif|svg))$/i
   );
+
   if (prefixed) {
     const [, supplierId, filename] = prefixed;
     return `/api/uploads/${supplierId}/${filename}`;
   }
 
-  const bare = url.match(/^\/([^/]+)\/([^/]+\.(?:jpe?g|png|webp|gif|avif|svg))$/i);
+  const bare = url.match(
+    /^\/([^/]+)\/([^/]+\.(?:jpe?g|png|webp|gif|avif|svg))$/i
+  );
+
   if (bare) {
     const [, supplierId, filename] = bare;
     return `/api/uploads/${supplierId}/${filename}`;
   }
 
-  return '/assets/img/placeholder.jpg';
+  return "/assets/img/placeholder.jpg";
 };
 
 function extractItems(payload: any): any[] {
@@ -60,21 +65,22 @@ function extractItems(payload: any): any[] {
 }
 
 function toNumberOrNull(val: unknown): number | null {
-  if (val === null || val === undefined || val === '') return null;
-  const n = typeof val === 'number' ? val : Number(val);
+  if (val === null || val === undefined || val === "") return null;
+  const n = typeof val === "number" ? val : Number(val);
   return Number.isFinite(n) ? n : null;
 }
 
 function normalizeProduct(raw: any): Product {
   return {
     id: String(raw.id ?? raw.productId ?? Math.random()),
-    name: raw.name ?? raw.title ?? 'Untitled',
-    // ✅ No hardcoded "Wigs" fallback — only what the backend sends
-    category: (raw.category ?? raw.categoryName ?? '').toString().trim(),
+    name: raw.name ?? raw.title ?? "Untitled",
+    category: (raw.category ?? raw.categoryName ?? "").toString().trim(),
     price: Number(raw.price ?? raw.unitPrice ?? 0),
-    description: raw.description ?? raw.shortDescription ?? '',
+    description: raw.description ?? raw.shortDescription ?? "",
     image: proxyImageUrl(raw.imageUrl ?? raw.image),
-    rating: toNumberOrNull(raw.rating ?? raw.averageRating ?? raw.avgRating),
+    rating: toNumberOrNull(
+      raw.rating ?? raw.averageRating ?? raw.avgRating
+    ),
     reviews: toNumberOrNull(
       raw.reviewCount ?? raw.reviews ?? raw.totalReviews
     ),
@@ -85,196 +91,312 @@ function normalizeProduct(raw: any): Product {
 
 export default function MarketplaceSection() {
   const router = useRouter();
+
   const [items, setItems] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [likedItems, setLikedItems] = useState<Set<string>>(new Set());
 
   useEffect(() => {
+    let cancelled = false;
+
     const load = async () => {
       try {
-        const res = await fetch('/api/auth/marketplace/products?size=4', {
-          cache: 'no-store',
-        });
-        if (!res.ok) throw new Error('Failed to load');
+        const res = await fetch(
+          "/api/auth/marketplace/products?size=4",
+          { cache: "no-store" }
+        );
+
+        if (!res.ok) throw new Error("Failed to load products");
 
         const payload = await res.json();
         const rawItems = extractItems(payload);
 
-        setItems(rawItems.slice(0, 4).map(normalizeProduct));
+        if (!cancelled) {
+          setItems(rawItems.slice(0, 4).map(normalizeProduct));
+        }
       } catch (err) {
-        console.error('Failed to load items:', err);
-        toast.error('Could not load marketplace items.');
+        console.error("Failed to load marketplace items:", err);
+
+        if (!cancelled) {
+          toast.error("Could not load marketplace items.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
+
     load();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const toggleLike = (id: string) => {
-    const next = new Set(likedItems);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setLikedItems(next);
+    setLikedItems((previous) => {
+      const next = new Set(previous);
+
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+
+      return next;
+    });
   };
 
   const goToMarketplace = () => {
-    router.push('/marketplace');
+    router.push("/marketplace");
   };
 
   return (
-    <section className="py-20 bg-white border-t border-espresso-100">
-      <div className="container-custom">
-        {/* Header */}
-        <div className="max-w-2xl mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary-50 border border-primary-100 text-xs font-semibold text-primary-700 tracking-wider uppercase mb-4">
-            <ShoppingBag className="w-3.5 h-3.5" />
-            Marketplace
+    <section className="relative overflow-hidden bg-[#F8F6F2] py-20 sm:py-24 lg:py-28">
+      {/* Background decoration */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <div className="absolute -top-40 -right-40 h-[500px] w-[500px] rounded-full bg-[#D9B991]/10 blur-[120px]" />
+
+        <div className="absolute bottom-0 -left-40 h-[400px] w-[400px] rounded-full bg-[#A16D3C]/[0.06] blur-[110px]" />
+      </div>
+
+      <div className="container-custom relative z-10">
+        {/* Section heading */}
+        <div className="mb-12 flex flex-col gap-7 lg:mb-14 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#D9B991]/40 bg-[#D9B991]/10 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-[#91643B]">
+              <ShoppingBag className="h-3.5 w-3.5" />
+              The KrownBraids Collection
+            </div>
+
+            <h2 className="font-display text-3xl font-semibold leading-[1.15] tracking-tight text-[#211812] sm:text-4xl md:text-5xl">
+              Beauty essentials,
+              <br />
+              <span className="italic font-medium text-[#A16D3C]">
+                thoughtfully selected.
+              </span>
+            </h2>
+
+            <p className="mt-5 max-w-xl text-sm leading-7 text-[#76685C] sm:text-base">
+              Discover wigs, hair accessories and beauty essentials selected
+              to complement every style, occasion and crown.
+            </p>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold text-espresso-950 leading-tight">
-            Wig collections and hair accessories
-          </h2>
+          <button
+            type="button"
+            onClick={goToMarketplace}
+            className="group inline-flex w-fit items-center gap-3 rounded-xl border border-[#D9D0C5] bg-white px-5 py-3.5 text-sm font-semibold text-[#211812] shadow-sm transition-all duration-300 hover:border-[#A16D3C] hover:bg-[#211812] hover:text-white"
+          >
+            Explore marketplace
 
-          <p className="text-espresso-500 mt-4 max-w-lg leading-relaxed text-base">
-            Curated for every style and occasion. Shop trusted brands, trade
-            prices, straight from your dashboard.
-          </p>
+            <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+          </button>
         </div>
 
+        {/* Product loading */}
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
-                className="rounded-2xl bg-espresso-100/50 animate-pulse aspect-[3/4]"
-              />
+                className="overflow-hidden rounded-[24px] border border-[#E8E0D7] bg-white"
+              >
+                <div className="aspect-[4/4.5] animate-pulse bg-[#EDE7DF]" />
+
+                <div className="space-y-3 p-5">
+                  <div className="h-3 w-1/3 animate-pulse rounded bg-[#EDE7DF]" />
+                  <div className="h-5 w-3/4 animate-pulse rounded bg-[#EDE7DF]" />
+                  <div className="h-4 w-1/2 animate-pulse rounded bg-[#EDE7DF]" />
+                  <div className="h-10 w-full animate-pulse rounded-xl bg-[#EDE7DF]" />
+                </div>
+              </div>
             ))}
           </div>
         ) : items.length === 0 ? (
-          <div className="text-center py-16 bg-espresso-50 rounded-2xl border border-espresso-100">
-            <p className="text-espresso-500">No products available right now.</p>
+          <div className="rounded-[28px] border border-[#E8E0D7] bg-white px-6 py-20 text-center">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#F3EDE5]">
+              <ShoppingBag className="h-7 w-7 text-[#A16D3C]" />
+            </div>
+
+            <h3 className="font-display text-xl font-semibold text-[#211812]">
+              Something beautiful is coming.
+            </h3>
+
+            <p className="mt-2 text-sm text-[#76685C]">
+              Our marketplace collection is being updated. Please check back
+              soon.
+            </p>
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {items.map((item) => (
-                <div
+            {/* Product grid */}
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+              {items.map((item, index) => (
+                <article
                   key={item.id}
-                  className="group relative bg-white rounded-2xl border border-espresso-100 overflow-hidden hover:border-primary-300 hover:shadow-[0_20px_40px_-20px_rgba(42,34,31,0.15)] hover:-translate-y-1 transition-all duration-300 flex flex-col"
+                  className="group relative flex flex-col overflow-hidden rounded-[24px] border border-[#E8E0D7] bg-white transition-all duration-500 hover:-translate-y-2 hover:border-[#D9B991] hover:shadow-[0_24px_55px_-25px_rgba(33,24,18,0.22)]"
+                  style={{
+                    animationDelay: `${index * 80}ms`,
+                  }}
                 >
-                  {/* Image */}
-                  <div className="relative h-64 bg-espresso-50 overflow-hidden">
+                  {/* Product image */}
+                  <div className="relative aspect-[4/4.5] overflow-hidden bg-[#F1ECE5]">
                     <Image
                       src={item.image}
                       alt={item.name}
                       fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-700"
-                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      className="object-cover transition-transform duration-700 ease-out group-hover:scale-110"
                       unoptimized
                     />
 
-                    {/* Badges */}
-                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                    {/* Image overlay */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#211812]/25 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+
+                    {/* Product badges */}
+                    <div className="absolute left-4 top-4 flex flex-wrap gap-2">
                       {item.isNew && (
-                        <span className="px-2.5 py-1 bg-espresso-950 text-white text-[10px] font-bold rounded-full tracking-wider uppercase shadow-sm">
-                          New
+                        <span className="rounded-full bg-[#211812] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.15em] text-white shadow-md">
+                          New arrival
                         </span>
                       )}
+
                       {item.isTrending && (
-                        <span className="px-2.5 py-1 bg-white text-primary-700 text-[10px] font-bold rounded-full tracking-wider uppercase flex items-center gap-1 border border-primary-200 shadow-sm">
-                          <Sparkles className="w-2.5 h-2.5" />
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/70 bg-white/95 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#91643B] shadow-md backdrop-blur-sm">
+                          <Sparkles className="h-3 w-3" />
                           Trending
                         </span>
                       )}
                     </div>
 
-                    {/* Wishlist heart */}
+                    {/* Wishlist */}
                     <button
+                      type="button"
                       onClick={() => toggleLike(item.id)}
                       aria-label={
                         likedItems.has(item.id)
-                          ? 'Remove from wishlist'
-                          : 'Add to wishlist'
+                          ? "Remove from wishlist"
+                          : "Add to wishlist"
                       }
-                      className="absolute bottom-3 right-3 p-2 bg-white/95 backdrop-blur-sm rounded-full hover:bg-white shadow-md transition-all hover:scale-110"
+                      aria-pressed={likedItems.has(item.id)}
+                      className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border border-white/70 bg-white/90 text-[#76685C] shadow-md backdrop-blur-md transition-all duration-300 hover:scale-110 hover:bg-white"
                     >
                       <Heart
-                        className={`w-4 h-4 transition-colors ${
+                        className={`h-[17px] w-[17px] transition-colors ${
                           likedItems.has(item.id)
-                            ? 'fill-primary-500 text-primary-500'
-                            : 'text-espresso-600'
+                            ? "fill-[#A16D3C] text-[#A16D3C]"
+                            : "text-[#76685C]"
                         }`}
                       />
                     </button>
+
+                    {/* Quick action on hover */}
+                    <button
+                      type="button"
+                      onClick={goToMarketplace}
+                      className="absolute bottom-4 left-4 right-4 flex translate-y-3 items-center justify-center gap-2 rounded-xl bg-white/95 px-4 py-3 text-xs font-bold text-[#211812] opacity-0 shadow-lg backdrop-blur-md transition-all duration-300 hover:bg-[#D9B991] group-hover:translate-y-0 group-hover:opacity-100"
+                    >
+                      Discover product
+                      <ArrowUpRight className="h-4 w-4" />
+                    </button>
                   </div>
 
-                  {/* Content */}
-                  <div className="p-5 flex-1 flex flex-col">
-                    <div className="flex items-start justify-between gap-3 mb-2">
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-semibold text-espresso-950 text-sm truncate group-hover:text-primary-600 transition-colors">
-                          {item.name}
-                        </h3>
-                        {/* ✅ Only render the category if it exists */}
+                  {/* Product details */}
+                  <div className="flex flex-1 flex-col p-5">
+                    <div className="mb-3 flex items-start justify-between gap-3">
+                      <div className="min-w-0">
                         {item.category && (
-                          <p className="text-[11px] font-semibold text-primary-600 uppercase tracking-wider mt-1 truncate">
+                          <p className="mb-2 truncate text-[9px] font-bold uppercase tracking-[0.19em] text-[#A16D3C]">
                             {item.category}
                           </p>
                         )}
+
+                        <h3 className="line-clamp-2 font-display text-base font-semibold leading-snug text-[#211812] transition-colors group-hover:text-[#A16D3C]">
+                          {item.name}
+                        </h3>
                       </div>
-                      <p className="text-lg font-display font-bold text-espresso-950 flex-shrink-0">
-                        £{item.price.toFixed(2)}
+
+                      <p className="shrink-0 font-display text-lg font-bold text-[#211812]">
+                        {new Intl.NumberFormat("en-GB", {
+                          style: "currency",
+                          currency: "GBP",
+                        }).format(item.price)}
                       </p>
                     </div>
 
-                    <p className="text-sm text-espresso-600 mt-2 line-clamp-2 leading-relaxed">
-                      {item.description}
+                    <p className="mb-4 line-clamp-2 min-h-[42px] text-xs leading-[1.8] text-[#76685C]">
+                      {item.description || "Discover this beauty essential in our marketplace."}
                     </p>
 
-                    {/* Rating — only if data exists */}
-                    {(item.rating !== null || item.reviews !== null) && (
-                      <div className="flex items-center gap-2 text-xs text-espresso-500 mt-3">
-                        {item.rating !== null && (
-                          <span className="flex items-center gap-1">
-                            <Star className="w-3.5 h-3.5 fill-primary-500 text-primary-500" />
-                            <span className="font-semibold text-espresso-950">
+                    {/* Ratings */}
+                    <div className="mb-5 min-h-[18px]">
+                      {(item.rating !== null || item.reviews !== null) && (
+                        <div className="flex items-center gap-2 text-[11px] text-[#948679]">
+                          {item.rating !== null && (
+                            <span className="inline-flex items-center gap-1 font-semibold text-[#211812]">
+                              <Star className="h-3.5 w-3.5 fill-[#B78A55] text-[#B78A55]" />
                               {item.rating.toFixed(1)}
                             </span>
-                          </span>
-                        )}
-                        {item.rating !== null && item.reviews !== null && (
-                          <span className="w-px h-3 bg-espresso-200" />
-                        )}
-                        {item.reviews !== null && (
-                          <span>
-                            {item.reviews}{' '}
-                            {item.reviews === 1 ? 'review' : 'reviews'}
-                          </span>
-                        )}
-                      </div>
-                    )}
+                          )}
 
+                          {item.rating !== null && item.reviews !== null && (
+                            <span className="h-3 w-px bg-[#E8E0D7]" />
+                          )}
+
+                          {item.reviews !== null && (
+                            <span>
+                              {item.reviews}{" "}
+                              {item.reviews === 1 ? "review" : "reviews"}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* CTA */}
                     <button
+                      type="button"
                       onClick={goToMarketplace}
-                      className="w-full mt-4 py-2.5 text-white text-sm font-semibold rounded-xl transition-all flex items-center justify-center gap-2 bg-espresso-950 hover:bg-primary-500 hover:text-espresso-950 mt-auto"
+                      className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl border border-[#E8E0D7] bg-[#F8F6F2] px-4 py-3 text-xs font-bold text-[#211812] transition-all duration-300 hover:border-[#211812] hover:bg-[#211812] hover:text-white"
                     >
-                      <ShoppingBag className="w-4 h-4" />
-                      View in Marketplace
+                      <ShoppingBag className="h-4 w-4" />
+                      View in marketplace
+                      <ArrowRight className="ml-auto h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
                     </button>
                   </div>
-                </div>
+                </article>
               ))}
             </div>
 
-            {/* View all */}
-            <div className="text-center mt-12">
+            {/* Bottom marketplace banner */}
+            <div className="mt-14 flex flex-col items-center justify-between gap-6 rounded-[26px] border border-[#D9B991]/30 bg-gradient-to-r from-[#F1E9DF] via-[#F8F6F2] to-[#EFE5D9] px-7 py-8 sm:flex-row sm:px-10">
+              <div className="flex items-center gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#211812] text-[#D9B991]">
+                  <Sparkles className="h-5 w-5" />
+                </div>
+
+                <div>
+                  <h3 className="font-display text-lg font-semibold text-[#211812]">
+                    Find something made for your crown.
+                  </h3>
+
+                  <p className="mt-1 text-xs leading-5 text-[#76685C]">
+                    Explore our complete collection of beauty essentials.
+                  </p>
+                </div>
+              </div>
+
               <button
+                type="button"
                 onClick={goToMarketplace}
-                className="inline-flex items-center gap-2 px-7 py-3 bg-white border border-espresso-200 text-espresso-950 text-sm font-bold rounded-full hover:bg-espresso-50 hover:border-primary-300 transition-all shadow-sm"
+                className="group inline-flex w-full shrink-0 items-center justify-center gap-3 rounded-xl bg-[#211812] px-6 py-3.5 text-xs font-bold text-white transition-all duration-300 hover:bg-[#A16D3C] sm:w-auto"
               >
-                View all items
-                <ChevronRight className="w-4 h-4" />
+                Shop all products
+
+                <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </button>
             </div>
           </>

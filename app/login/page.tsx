@@ -1,10 +1,12 @@
-// app/login/page.tsx
+
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, Info } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
+
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import LoginForm from '../components/LoginForm';
@@ -17,83 +19,193 @@ const REASON_COPY: Record<string, string> = {
 
 function LoginPageContent() {
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirect') || '';
+
+  const redirectTo =
+    searchParams.get('returnUrl') ||
+    searchParams.get('redirect') ||
+    '';
+
   const reason = searchParams.get('reason') || '';
+  const reasonMessage = REASON_COPY[reason] || null;
 
-  const reasonMessage = reason ? REASON_COPY[reason] : null;
+  const registerParams = new URLSearchParams();
 
-  // Preserve both redirect and reason when sending to register
-  const registerHref = redirectTo
-    ? `/register?redirect=${encodeURIComponent(redirectTo)}${
-        reason ? `&reason=${encodeURIComponent(reason)}` : ''
-      }`
+  if (redirectTo) {
+    registerParams.set('returnUrl', redirectTo);
+  }
+
+  if (reason) {
+    registerParams.set('reason', reason);
+  }
+
+  const registerHref = registerParams.size
+    ? `/register?${registerParams.toString()}`
     : '/register';
 
   return (
-    <main className="relative min-h-screen bg-espresso-50 py-12 px-4 overflow-hidden">
-      
-      {/* Subtle background glow */}
-      <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[600px] opacity-[0.15]">
-          <div className="absolute inset-0 rounded-full bg-gradient-to-br from-primary-400 via-espresso-400 to-transparent blur-3xl" />
-        </div>
-      </div>
+    <main className="relative overflow-hidden bg-[#F8F6F2] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl">
 
-      <div className="relative max-w-md mx-auto">
-        {/* Back to home link */}
+        {/* Back to home */}
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm text-espresso-500 hover:text-espresso-950 font-medium transition-colors mb-6 group"
+          className="mb-7 inline-flex items-center gap-2 text-sm font-medium text-[#76685C] transition-colors hover:text-[#211812]"
         >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
+          <ArrowLeft size={17} />
           Back to home
         </Link>
 
-        <div className="text-center mb-8">
-          <h1 className="text-3xl sm:text-4xl font-display font-bold text-espresso-950">
-            Welcome back
-          </h1>
-          <p className="text-espresso-500 mt-2">
-            Sign in to your account to continue.
-          </p>
-        </div>
+        <div className="grid min-h-[680px] overflow-hidden rounded-[30px] border border-[#E9E1D7] bg-white shadow-[0_25px_80px_rgba(43,31,22,0.09)] lg:grid-cols-2">
 
-        {/* Contextual banner — explains why the user is here */}
-        {reasonMessage && (
-          <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-primary-50 border border-primary-200">
-            <div className="w-9 h-9 rounded-xl bg-white border border-primary-100 flex items-center justify-center flex-shrink-0 shadow-sm">
-              <Info className="w-4 h-4 text-primary-600" />
+          {/* Brand panel */}
+          <section className="relative hidden min-h-[680px] flex-col justify-between overflow-hidden bg-[#211812] p-10 text-white lg:flex xl:p-14">
+
+            {/* Decorative background elements */}
+            <div
+              className="pointer-events-none absolute -right-32 -top-32 h-[480px] w-[480px] rounded-full border border-white/10"
+              aria-hidden="true"
+            />
+
+            <div
+              className="pointer-events-none absolute -right-16 -top-16 h-[350px] w-[350px] rounded-full border border-white/10"
+              aria-hidden="true"
+            />
+
+            <div
+              className="pointer-events-none absolute -bottom-40 -left-32 h-[480px] w-[480px] rounded-full bg-[#A16D3C]/20 blur-3xl"
+              aria-hidden="true"
+            />
+
+            {/* Desktop logo */}
+            <div className="relative z-10">
+              <Link href="/" className="inline-flex items-center">
+                <div className="relative h-16 w-44">
+                  
+                </div>
+              </Link>
             </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-espresso-950">
-                {reasonMessage}
+
+            {/* Brand message */}
+            <div className="relative z-10 my-16 max-w-lg">
+
+              <div className="mb-6 inline-flex items-center rounded-full border border-[#D9B991]/30 bg-white/5 px-4 py-2 text-xs font-semibold tracking-[0.18em] text-[#E8CBA8]">
+                YOUR BEAUTY, YOUR WAY
+              </div>
+
+              <h1 className="font-display text-5xl font-semibold leading-[1.12] tracking-tight xl:text-6xl">
+                Your next look
+                <span className="mt-2 block font-normal italic text-[#D9B991]">
+                  starts here.
+                </span>
+              </h1>
+
+              <p className="mt-7 max-w-md text-base leading-8 text-white/65">
+                Discover styles, explore your next look with AI and connect
+                with beauty professionals who help you feel your best.
               </p>
-              <p className="text-xs text-espresso-600 mt-0.5">
-                You&apos;ll be brought right back after signing in.
+
+              <div className="mt-10 flex items-center gap-4">
+                
+
+               
+              </div>
+            </div>
+
+            {/* Brand footer */}
+            <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-6">
+              <p className="text-xs text-white/40">
+                © {new Date().getFullYear()} KrownBraids
+              </p>
+
+              <div className="flex items-center gap-2 text-xs text-white/50">
+                <ShieldCheck size={15} className="text-[#D9B991]" />
+                Your account, your experience
+              </div>
+            </div>
+          </section>
+
+          {/* Login panel */}
+          <section className="flex items-center justify-center px-5 py-12 sm:px-10 lg:px-12 xl:px-16">
+            <div className="w-full max-w-md">
+
+              {/* Mobile branding */}
+              <div className="mb-10 flex flex-col items-center text-center lg:hidden">
+                <div className="relative mb-4 h-24 w-44">
+                  <Image
+                    src="/assets/Krownbraids%20Crowned%20Beauty%20Logo.png"
+                    alt="KrownBraids"
+                    fill
+                    priority
+                    sizes="176px"
+                    className="object-contain mix-blend-multiply"
+                  />
+                </div>
+
+                <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#A16D3C]">
+                  Crowned in confidence
+                </p>
+              </div>
+
+              {/* Login heading */}
+              <div className="mb-9">
+                <p className="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-[#A16D3C]">
+                  Welcome back
+                </p>
+
+                <h2 className="font-display text-3xl font-semibold tracking-tight text-[#211812] sm:text-4xl">
+                  Sign in to KrownBraids
+                </h2>
+
+                <p className="mt-3 text-sm leading-7 text-[#88796D]">
+                  Access your account and pick up where your beauty journey
+                  left off.
+                </p>
+              </div>
+
+              {/* Contextual message */}
+              {reasonMessage && (
+                <div className="mb-6 rounded-2xl border border-[#E8D7C2] bg-[#FBF5ED] p-4">
+                  <p className="text-sm font-semibold text-[#4A3424]">
+                    {reasonMessage}
+                  </p>
+
+                  <p className="mt-1 text-xs leading-5 text-[#88796D]">
+                    You&apos;ll be brought back after signing in.
+                  </p>
+                </div>
+              )}
+
+              {/* Login form */}
+              <Suspense
+                fallback={
+                  <div className="py-10 text-center text-sm text-[#88796D]">
+                    Loading sign-in form...
+                  </div>
+                }
+              >
+                <LoginForm />
+              </Suspense>
+
+              {/* Registration link */}
+              <div className="mt-8 border-t border-[#EEE8E0] pt-6 text-center">
+                <p className="text-sm text-[#88796D]">
+                  Don&apos;t have an account?{' '}
+                  <Link
+                    href={registerHref}
+                    className="font-semibold text-[#A16D3C] transition-colors hover:text-[#211812]"
+                  >
+                    Create an account
+                  </Link>
+                </p>
+              </div>
+
+              <p className="mt-7 text-center text-[11px] leading-5 text-[#A3978B]">
+                By signing in, you agree to use KrownBraids responsibly and
+                keep your account details secure.
               </p>
             </div>
-          </div>
-        )}
-
-        <div className="bg-white rounded-3xl shadow-[0_20px_60px_-15px_rgba(42,34,31,0.1)] border border-espresso-100 p-6 sm:p-8">
-          <Suspense
-            fallback={
-              <div className="text-center py-8 text-espresso-500">Loading…</div>
-            }
-          >
-            <LoginForm />
-          </Suspense>
+          </section>
         </div>
-
-        <p className="text-sm text-espresso-500 text-center mt-8">
-          Don&apos;t have an account?{' '}
-          <Link
-            href={registerHref}
-            className="text-primary-600 hover:text-primary-700 font-semibold transition-colors"
-          >
-            Create one
-          </Link>
-        </p>
       </div>
     </main>
   );
@@ -103,17 +215,17 @@ export default function LoginPage() {
   return (
     <>
       <Header />
+
       <Suspense
         fallback={
-          <main className="relative min-h-screen bg-espresso-50 py-12 px-4">
-            <div className="container-custom text-center py-24">
-              <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-espresso-200 border-t-primary-500 mx-auto" />
-            </div>
+          <main className="flex min-h-[70vh] items-center justify-center bg-[#F8F6F2]">
+            <div className="h-9 w-9 animate-spin rounded-full border-[3px] border-[#E8DED2] border-t-[#A16D3C]" />
           </main>
         }
       >
         <LoginPageContent />
       </Suspense>
+
       <Footer />
     </>
   );

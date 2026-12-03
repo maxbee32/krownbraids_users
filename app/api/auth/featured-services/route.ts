@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 
 const BUSINESS_BASE =
-  'https://6fbc-82-36-98-104.ngrok-free.app/bservice';
+  'https://75e6-82-36-98-104.ngrok-free.app/bservice';
 const SERVICES_BASE =
-  'https://6fbc-82-36-98-104.ngrok-free.app/servicesservice';
+  'https://75e6-82-36-98-104.ngrok-free.app/servicesservice';
 
 /* ─────────────────────────────────────────────────────────────
    Cache — 60 seconds.

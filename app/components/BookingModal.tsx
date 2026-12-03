@@ -1,15 +1,19 @@
+
 'use client';
 
 import { useState } from 'react';
 import Image from 'next/image';
 import {
   X,
-  Calendar,
-  Clock,
-  User,
+  CalendarDays,
+  Clock3,
+  UserRound,
   Phone,
   Mail,
   MessageSquare,
+  Sparkles,
+  ArrowRight,
+  ShieldCheck,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Style, BookingFormData } from '../types';
@@ -21,174 +25,258 @@ interface BookingModalProps {
   style: Style;
 }
 
+const initialFormData: BookingFormData = {
+  name: '',
+  email: '',
+  phone: '',
+  date: '',
+  time: '',
+  notes: '',
+};
+
 export default function BookingModal({
   isOpen,
   onClose,
   style,
 }: BookingModalProps) {
-  const [formData, setFormData] = useState<BookingFormData>({
-    name: '',
-    email: '',
-    phone: '',
-    date: '',
-    time: '',
-    notes: '',
-  });
+  const [formData, setFormData] =
+    useState<BookingFormData>(initialFormData);
 
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-
-  const thumbnailSrc = resolveImageUrl(style.image);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
+  const thumbnailSrc = resolveImageUrl(style.image);
 
-    // Simulate API call
-    setTimeout(() => {
-      toast.success(
-        `✅ Booked ${style.name} successfully! We'll contact you shortly.`
-      );
-      setIsSubmitting(false);
-      onClose();
-      setFormData({
-        name: '',
-        email: '',
-        phone: '',
-        date: '',
-        time: '',
-        notes: '',
-      });
-    }, 1500);
-  };
+  const today = new Date();
+  const minDate = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('-');
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (formData.date < minDate) {
+      toast.error('Please select a future appointment date.');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      // Connect this form to your booking API before using it
+      // as a real booking confirmation.
+      toast.error('Booking submission is not connected to the booking service yet.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const closeModal = () => {
+    if (isSubmitting) return;
+
+    setFormData(initialFormData);
+    onClose();
   };
 
   const inputClass =
-    'w-full pl-10 pr-3 py-2.5 bg-white border border-cream-200 rounded-xl text-ink-900 placeholder-ink-400 focus:border-plum-300 focus:ring-4 focus:ring-plum-100 transition-all outline-none';
-  const labelClass = 'block text-sm font-medium text-ink-700 mb-1.5';
+    'w-full rounded-xl border border-[#E9E0D5] bg-[#FCFBF9] py-3 pl-11 pr-4 text-sm text-[#211812] placeholder:text-[#A69A8E] outline-none transition-all focus:border-[#A16D3C] focus:bg-white focus:ring-4 focus:ring-[#A16D3C]/10';
+
   const iconClass =
-    'absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-400';
+    'absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A69A8E]';
+
+  const labelClass =
+    'mb-2 block text-[11px] font-bold uppercase tracking-[0.13em] text-[#66584C]';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-plum-900/55 backdrop-blur-md">
-      <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-[0_25px_60px_-15px_rgba(122,38,65,0.35)] border border-cream-200">
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#211812]/65 p-3 backdrop-blur-md sm:p-6"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) closeModal();
+      }}
+    >
+      <div className="relative my-auto w-full max-w-2xl overflow-hidden rounded-[28px] border border-white/50 bg-[#FCFAF7] shadow-[0_35px_100px_-25px_rgba(0,0,0,0.45)]">
+
+        {/* Top accent */}
+        <div className="h-1.5 bg-gradient-to-r from-[#8B5B35] via-[#D9B991] to-[#8B5B35]" />
+
         {/* Header */}
-        <div className="sticky top-0 bg-white/95 backdrop-blur-md rounded-t-3xl border-b border-cream-200 p-6 flex items-start justify-between z-10">
-          <div className="flex items-start gap-4">
-            {/* Style thumbnail — visual anchor */}
-            {thumbnailSrc && (
-              <div className="relative w-14 h-14 rounded-2xl overflow-hidden bg-cream-100 border border-cream-200 flex-shrink-0 hidden sm:block">
+        <div className="relative border-b border-[#EDE5DB] px-5 pb-6 pt-6 sm:px-8 sm:pt-8">
+          <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-[#D9B991]/10 blur-3xl" />
+
+          <div className="relative flex items-start justify-between gap-4">
+            <div>
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#E6D7C5] bg-[#F5EEE5] px-3 py-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-[#A16D3C]" />
+                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#8A5A34]">
+                  Your beauty appointment
+                </span>
+              </div>
+
+              <h2 className="font-display text-2xl font-bold tracking-tight text-[#211812] sm:text-3xl">
+                Book your appointment
+              </h2>
+
+              <p className="mt-2 max-w-md text-sm leading-6 text-[#84776B]">
+                Just a few details and you&apos;ll be one step closer to
+                your next beauty experience.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={closeModal}
+              disabled={isSubmitting}
+              aria-label="Close booking form"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E9E0D5] bg-white text-[#66584C] transition hover:border-[#D9B991] hover:bg-[#F5EEE5] hover:text-[#211812]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          {/* Selected service */}
+          <div className="relative mt-6 flex items-center gap-4 rounded-2xl border border-[#E9E0D5] bg-white p-3 shadow-sm sm:p-4">
+            {thumbnailSrc ? (
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F3EDE5] sm:h-20 sm:w-20">
                 <Image
                   src={thumbnailSrc}
                   alt={style.name}
                   fill
+                  sizes="80px"
                   className="object-cover"
-                  sizes="56px"
-                  unoptimized // remove in production
+                  unoptimized
                 />
               </div>
+            ) : (
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-[#F3EDE5] sm:h-20 sm:w-20">
+                <Sparkles className="h-7 w-7 text-[#A16D3C]" />
+              </div>
             )}
-            <div>
-              <h2 className="text-2xl font-display font-bold text-ink-900">
-                Book Appointment
-              </h2>
-              <p className="text-sm text-ink-500 mt-0.5">
+
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#A16D3C]">
+                Selected style
+              </p>
+              <h3 className="mt-1 truncate font-display text-base font-bold text-[#211812] sm:text-lg">
                 {style.name}
-                <span className="mx-2 text-cream-300">•</span>
-                <span className="text-plum-700 font-semibold">
-                  £{style.price}
-                </span>
+              </h3>
+              <p className="mt-1 text-xs text-[#8C7F72]">
+                Your selected beauty service
+              </p>
+            </div>
+
+            <div className="shrink-0 text-right">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#A69A8E]">
+                Price
+              </p>
+              <p className="mt-1 font-display text-xl font-bold text-[#8B5B35]">
+                £{Number(style.price).toFixed(2)}
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-plum-50 rounded-xl transition-colors"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5 text-ink-500" />
-          </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <form onSubmit={handleSubmit} className="px-5 py-6 sm:px-8 sm:py-8">
+          <div className="mb-6 flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F0E6D9]">
+              <CalendarDays className="h-4 w-4 text-[#95633C]" />
+            </div>
             <div>
-              <label className={labelClass}>Full Name *</label>
+              <h3 className="text-sm font-bold text-[#211812]">
+                Appointment details
+              </h3>
+              <p className="text-xs text-[#96897D]">
+                Tell us when you would like to visit
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div>
+              <label className={labelClass}>Full name *</label>
               <div className="relative">
-                <User className={iconClass} />
+                <UserRound className={iconClass} />
                 <input
                   type="text"
                   name="name"
                   required
+                  autoComplete="name"
                   value={formData.name}
                   onChange={handleChange}
                   className={inputClass}
-                  placeholder="Your name"
+                  placeholder="Enter your full name"
                 />
               </div>
             </div>
 
             <div>
-              <label className={labelClass}>Email *</label>
+              <label className={labelClass}>Email address *</label>
               <div className="relative">
                 <Mail className={iconClass} />
                 <input
                   type="email"
                   name="email"
                   required
+                  autoComplete="email"
                   value={formData.email}
                   onChange={handleChange}
                   className={inputClass}
-                  placeholder="your@email.com"
+                  placeholder="you@example.com"
                 />
               </div>
             </div>
-          </div>
 
-          <div>
-            <label className={labelClass}>Phone Number *</label>
-            <div className="relative">
-              <Phone className={iconClass} />
-              <input
-                type="tel"
-                name="phone"
-                required
-                value={formData.phone}
-                onChange={handleChange}
-                className={inputClass}
-                placeholder="+44 7442 853850"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className={labelClass}>Date *</label>
+              <label className={labelClass}>Phone number *</label>
               <div className="relative">
-                <Calendar className={iconClass} />
+                <Phone className={iconClass} />
+                <input
+                  type="tel"
+                  name="phone"
+                  required
+                  autoComplete="tel"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  className={inputClass}
+                  placeholder="+44 7000 000000"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelClass}>Preferred date *</label>
+              <div className="relative">
+                <CalendarDays className={iconClass} />
                 <input
                   type="date"
                   name="date"
                   required
+                  min={minDate}
                   value={formData.date}
                   onChange={handleChange}
                   className={`${inputClass} [color-scheme:light]`}
-                  min={new Date().toISOString().split('T')[0]}
                 />
               </div>
             </div>
 
-            <div>
-              <label className={labelClass}>Time *</label>
+            <div className="sm:col-span-2">
+              <label className={labelClass}>Preferred time *</label>
               <div className="relative">
-                <Clock className={iconClass} />
+                <Clock3 className={iconClass} />
                 <input
                   type="time"
                   name="time"
@@ -199,40 +287,61 @@ export default function BookingModal({
                 />
               </div>
             </div>
-          </div>
 
-          <div>
-            <label className={labelClass}>Special Notes</label>
-            <div className="relative">
-              <MessageSquare className="absolute left-3 top-3 w-4 h-4 text-ink-400" />
-              <textarea
-                name="notes"
-                rows={3}
-                value={formData.notes}
-                onChange={handleChange}
-                className={`${inputClass} resize-none pt-3`}
-                placeholder="Any special requests or questions…"
-              />
+            <div className="sm:col-span-2">
+              <label className={labelClass}>
+                Special requests
+                <span className="ml-2 font-normal normal-case tracking-normal text-[#A69A8E]">
+                  Optional
+                </span>
+              </label>
+              <div className="relative">
+                <MessageSquare className="absolute left-3.5 top-4 h-4 w-4 text-[#A69A8E]" />
+                <textarea
+                  name="notes"
+                  rows={3}
+                  value={formData.notes}
+                  onChange={handleChange}
+                  className={`${inputClass} resize-none py-3 pl-11`}
+                  placeholder="Anything you would like us to know before your appointment?"
+                />
+              </div>
             </div>
           </div>
 
-          <div className="pt-2">
+          {/* Information */}
+          <div className="mt-6 flex items-start gap-3 rounded-xl border border-[#E9E0D5] bg-[#F6F1EA] p-4">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#A16D3C]" />
+            <p className="text-xs leading-5 text-[#77695D]">
+              Your appointment details will be used to coordinate your
+              booking. Please check your contact information before
+              submitting.
+            </p>
+          </div>
+
+          {/* Submit */}
+          <div className="mt-7">
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3.5 bg-plum-700 text-white font-semibold rounded-2xl transition-all hover:bg-plum-800 hover:shadow-lg hover:shadow-plum-700/25 hover:-translate-y-px active:translate-y-0 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center gap-2"
+              className="group flex w-full items-center justify-center gap-3 rounded-xl bg-[#211812] px-6 py-4 text-sm font-bold text-white shadow-lg shadow-[#211812]/10 transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#8B5B35] hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? (
                 <>
-                  <span className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent" />
-                  Booking…
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  Processing...
                 </>
               ) : (
-                'Confirm Booking'
+                <>
+                  Submit booking request
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </>
               )}
             </button>
-            <p className="text-xs text-ink-400 text-center mt-3">
-              You&apos;ll receive a confirmation email with appointment details
+
+            <p className="mt-4 text-center text-[11px] leading-5 text-[#A09589]">
+              Submitting this form does not confirm an appointment until
+              the booking service has accepted it.
             </p>
           </div>
         </form>

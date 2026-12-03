@@ -1,11 +1,36 @@
-// app/verify-otp/page.tsx
+
 'use client';
 
-import { useState, useRef, Suspense } from 'react';
+import {
+  useState,
+  useRef,
+  useEffect,
+  Suspense,
+} from 'react';
+
+import type {
+  FormEvent,
+  KeyboardEvent,
+  ClipboardEvent,
+} from 'react';
+
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
+
+import {
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+  Mail,
+  ShieldCheck,
+  ArrowLeft,
+  RefreshCw,
+  Sparkles,
+  LockKeyhole,
+} from 'lucide-react';
+
 import toast from 'react-hot-toast';
+
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 
@@ -14,11 +39,15 @@ const OTP_LENGTH = 4;
 function VerifyOtpForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+
   const email = searchParams.get('email') ?? '';
   const redirectTo = searchParams.get('redirect') ?? '';
   const reason = searchParams.get('reason') ?? '';
 
-  const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(''));
+  const [digits, setDigits] = useState<string[]>(
+    Array(OTP_LENGTH).fill('')
+  );
+
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,35 +55,47 @@ function VerifyOtpForm() {
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
-  const token =
-    typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
-
   const otp = digits.join('');
   const isComplete = otp.length === OTP_LENGTH;
 
+  const getToken = () => {
+    if (typeof window === 'undefined') return null;
+    return localStorage.getItem('authToken');
+  };
+
+  useEffect(() => {
+    inputRefs.current[0]?.focus();
+  }, []);
+
   const handleChange = (index: number, value: string) => {
     const cleaned = value.replace(/\D/g, '');
+
     if (!cleaned && value !== '') return;
 
+    const next = [...digits];
+
     if (cleaned.length > 1) {
-      const next = [...digits];
-      cleaned
-        .slice(0, OTP_LENGTH - index)
-        .split('')
-        .forEach((d, i) => {
-          next[index + i] = d;
-        });
+      const availableDigits = cleaned.slice(0, OTP_LENGTH - index);
+
+      availableDigits.split('').forEach((digit, offset) => {
+        next[index + offset] = digit;
+      });
+
       setDigits(next);
-      const nextIndex = Math.min(index + cleaned.length, OTP_LENGTH - 1);
+
+      const nextIndex = Math.min(
+        index + availableDigits.length,
+        OTP_LENGTH - 1
+      );
+
       inputRefs.current[nextIndex]?.focus();
-      if (error) setError(null);
+      setError(null);
       return;
     }
 
-    const next = [...digits];
     next[index] = cleaned;
     setDigits(next);
-    if (error) setError(null);
+    setError(null);
 
     if (cleaned && index < OTP_LENGTH - 1) {
       inputRefs.current[index + 1]?.focus();
@@ -63,16 +104,19 @@ function VerifyOtpForm() {
 
   const handleKeyDown = (
     index: number,
-    e: React.KeyboardEvent<HTMLInputElement>
+    e: KeyboardEvent<HTMLInputElement>
   ) => {
     if (e.key === 'Backspace') {
       if (!digits[index] && index > 0) {
         e.preventDefault();
+
         const next = [...digits];
         next[index - 1] = '';
+
         setDigits(next);
         inputRefs.current[index - 1]?.focus();
       }
+
       return;
     }
 
@@ -89,32 +133,44 @@ function VerifyOtpForm() {
 
   const handlePaste = (
     index: number,
-    e: React.ClipboardEvent<HTMLInputElement>
+    e: ClipboardEvent<HTMLInputElement>
   ) => {
     e.preventDefault();
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '');
+
+    const pasted = e.clipboardData
+      .getData('text')
+      .replace(/\D/g, '');
+
     if (!pasted) return;
 
     const next = [...digits];
-    pasted
-      .slice(0, OTP_LENGTH - index)
-      .split('')
-      .forEach((d, i) => {
-        next[index + i] = d;
-      });
+    const availableDigits = pasted.slice(0, OTP_LENGTH - index);
+
+    availableDigits.split('').forEach((digit, offset) => {
+      next[index + offset] = digit;
+    });
+
     setDigits(next);
-    const nextIndex = Math.min(index + pasted.length, OTP_LENGTH - 1);
+
+    const nextIndex = Math.min(
+      index + availableDigits.length,
+      OTP_LENGTH - 1
+    );
+
     inputRefs.current[nextIndex]?.focus();
-    if (error) setError(null);
+    setError(null);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
+    const token = getToken();
+
     if (!token) {
-      setError('Your session expired. Please register again.');
+      setError('Your session has expired. Please register again.');
       return;
     }
+
     if (!isComplete) {
       setError(`Please enter all ${OTP_LENGTH} digits.`);
       return;
@@ -134,12 +190,18 @@ function VerifyOtpForm() {
       });
 
       const contentType = res.headers.get('content-type') ?? '';
+
       if (!contentType.includes('application/json')) {
         const raw = await res.text();
-        console.error('Non-JSON response from verify-otp:', raw.slice(0, 200));
+
+        console.error(
+          'Non-JSON response from verify-otp:',
+          raw.slice(0, 200)
+        );
+
         throw new Error(
           raw.includes('<!DOCTYPE')
-            ? 'The verification service is not reachable right now. Please try again.'
+            ? 'The verification service is unavailable right now. Please try again.'
             : `Unexpected response (${res.status}).`
         );
       }
@@ -147,231 +209,414 @@ function VerifyOtpForm() {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.message || 'Verification failed');
+        throw new Error(data.message || 'Verification failed.');
       }
 
       setSuccess(true);
-      toast.success('Email verified!');
+      toast.success('Your email has been verified!');
 
       const params = new URLSearchParams();
+
       if (redirectTo) params.set('redirect', redirectTo);
       if (reason) params.set('reason', reason);
+
       const loginUrl = params.toString()
         ? `/login?${params.toString()}`
         : '/login';
 
-      setTimeout(() => router.push(loginUrl), 1500);
+      window.setTimeout(() => {
+        router.push(loginUrl);
+      }, 1800);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Verification failed');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Verification failed. Please try again.'
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleResend = async () => {
+    const token = getToken();
+
     if (!token) {
-      setError('Your session expired. Please register again.');
+      setError('Your session has expired. Please register again.');
       return;
     }
+
     setResending(true);
     setError(null);
 
     try {
       const res = await fetch('/api/auth/resend-otp', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
 
       const contentType = res.headers.get('content-type') ?? '';
+
       if (!contentType.includes('application/json')) {
         const raw = await res.text();
+
         throw new Error(
           raw.includes('<!DOCTYPE')
-            ? 'The verification service is not reachable right now. Please try again.'
+            ? 'The verification service is unavailable right now. Please try again.'
             : `Unexpected response (${res.status}).`
         );
       }
 
       const data = await res.json();
+
       if (!res.ok) {
-        throw new Error(data.message || 'Failed to resend code');
+        throw new Error(data.message || 'Failed to resend code.');
       }
-      toast.success('A new code has been sent to your email.');
+
+      setDigits(Array(OTP_LENGTH).fill(''));
+      inputRefs.current[0]?.focus();
+
+      toast.success('A new verification code has been sent.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to resend code');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to resend verification code.'
+      );
     } finally {
       setResending(false);
     }
   };
 
+  /* ---------------- SUCCESS STATE ---------------- */
+
   if (success) {
     return (
-      <div className="text-center py-10">
-        <div className="w-16 h-16 mx-auto mb-5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center">
-          <CheckCircle2 className="w-8 h-8 text-emerald-500" />
+      <div className="px-2 py-8 text-center sm:px-5 sm:py-12">
+        <div className="relative mx-auto mb-7 flex h-24 w-24 items-center justify-center">
+          <div className="absolute inset-0 animate-ping rounded-full bg-[#D6B58F]/20" />
+
+          <div className="relative flex h-20 w-20 items-center justify-center rounded-[28px] border border-[#D8C2A7] bg-[#F5EFE7] text-[#98734F] shadow-lg shadow-[#D6B58F]/15">
+            <CheckCircle2 className="h-10 w-10" strokeWidth={1.6} />
+          </div>
         </div>
-        <h2 className="text-xl font-display font-bold text-espresso-950">
-          Email verified
+
+        <div className="mb-3 flex items-center justify-center gap-2 text-[#98734F]">
+          <Sparkles className="h-4 w-4" />
+          <span className="text-[10px] font-bold uppercase tracking-[0.2em]">
+            Verification complete
+          </span>
+        </div>
+
+        <h2 className="font-display text-3xl font-bold text-[#241A15]">
+          You're all set!
         </h2>
-        <p className="text-espresso-500 mt-2 text-sm">
-          Redirecting you to sign in…
+
+        <p className="mx-auto mt-3 max-w-xs text-sm leading-7 text-[#887A70]">
+          Your email address has been successfully verified.
+          You can now continue to sign in to KrownBraids.
         </p>
+
+        <div className="mt-8 flex items-center justify-center gap-2 text-xs font-semibold text-[#98734F]">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Taking you to sign in...
+        </div>
       </div>
     );
   }
 
+  /* ---------------- VERIFICATION FORM ---------------- */
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-7">
+
+      {/* OTP INTRODUCTION */}
+      <div className="text-center">
+        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-[22px] border border-[#E9DCCB] bg-[#F6F0E8] text-[#98734F]">
+          <Mail className="h-7 w-7" strokeWidth={1.6} />
+        </div>
+
+        <h2 className="font-display text-xl font-bold text-[#241A15]">
+          Enter your verification code
+        </h2>
+
+        <p className="mx-auto mt-2 max-w-xs text-xs leading-6 text-[#928275]">
+          We've sent a one-time code to your email.
+          Enter the code below to verify your account.
+        </p>
+
+        {email && (
+          <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-[#EAE0D6] bg-[#FCFAF7] px-4 py-2">
+            <Mail className="h-3.5 w-3.5 shrink-0 text-[#A17A55]" />
+            <span className="truncate text-xs font-semibold text-[#49382D]">
+              {email}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* OTP INPUTS */}
       <div>
-        <label className="block text-sm font-semibold text-espresso-900 mb-3 text-center">
-          Verification code
+        <label className="mb-4 block text-center text-[10px] font-bold uppercase tracking-[0.18em] text-[#A18F7E]">
+          Your 4-digit code
         </label>
 
-        <div className="flex items-center justify-center gap-3">
-          {digits.map((digit, i) => (
+        <div className="flex items-center justify-center gap-3 sm:gap-4">
+          {digits.map((digit, index) => (
             <input
-              key={i}
+              key={index}
               ref={(el) => {
-                inputRefs.current[i] = el;
+                inputRefs.current[index] = el;
               }}
               type="text"
               inputMode="numeric"
               pattern="[0-9]*"
               maxLength={1}
               value={digit}
-              onChange={(e) => handleChange(i, e.target.value)}
-              onKeyDown={(e) => handleKeyDown(i, e)}
-              onPaste={(e) => handlePaste(i, e)}
+              onChange={(e) => handleChange(index, e.target.value)}
+              onKeyDown={(e) => handleKeyDown(index, e)}
+              onPaste={(e) => handlePaste(index, e)}
               onFocus={(e) => e.target.select()}
               disabled={submitting}
-              autoComplete={i === 0 ? 'one-time-code' : 'off'}
-              aria-label={`Digit ${i + 1} of ${OTP_LENGTH}`}
-              style={{
-                width: '3.5rem',
-                height: '3.5rem',
-                minWidth: '3.5rem',
-                minHeight: '3.5rem',
-                flexShrink: 0,
-              }}
-              className="text-center text-2xl font-bold bg-espresso-50 border-2 border-espresso-200 rounded-2xl text-espresso-950 focus:border-primary-400 focus:ring-4 focus:ring-primary-500/15 outline-none transition-all disabled:opacity-60"
+              autoComplete={index === 0 ? 'one-time-code' : 'off'}
+              aria-label={`Digit ${index + 1} of ${OTP_LENGTH}`}
+              className={`h-[66px] w-[58px] rounded-2xl border-2 text-center text-2xl font-bold text-[#241A15] outline-none transition-all duration-200 sm:h-[72px] sm:w-[66px] ${
+                digit
+                  ? 'border-[#B58D65] bg-[#FBF7F1] shadow-[0_4px_15px_-10px_rgba(161,122,85,0.5)]'
+                  : 'border-[#E8DED3] bg-[#FCFAF7]'
+              } focus:border-[#A17A55] focus:bg-white focus:ring-4 focus:ring-[#D6B58F]/20 disabled:opacity-60`}
             />
           ))}
         </div>
 
-        {email && (
-          <p className="text-xs text-espresso-500 mt-4 text-center">
-            Sent to{' '}
-            <span className="text-espresso-900 font-semibold">{email}</span>
-          </p>
-        )}
+        <div className="mt-4 flex items-center justify-center gap-2">
+          {digits.map((digit, index) => (
+            <span
+              key={index}
+              className={`h-1 rounded-full transition-all duration-300 ${
+                digit ? 'w-7 bg-[#A17A55]' : 'w-4 bg-[#E8DED3]'
+              }`}
+            />
+          ))}
+        </div>
+
+        <p className="mt-3 text-center text-[10px] text-[#A18F7E]">
+          You can paste your complete code into any box.
+        </p>
       </div>
 
+      {/* ERROR */}
       {error && (
-        <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 rounded-xl">
-          <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-          <p className="text-sm text-red-700 font-medium">{error}</p>
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-2xl border border-red-100 bg-red-50 px-4 py-3.5"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+
+          <p className="text-xs font-medium leading-6 text-red-700">
+            {error}
+          </p>
         </div>
       )}
 
+      {/* VERIFY BUTTON */}
       <button
         type="submit"
         disabled={submitting || !isComplete}
-        className="w-full py-3.5 bg-espresso-950 text-white font-bold rounded-xl transition-all hover:bg-primary-500 hover:text-espresso-950 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center gap-2 shadow-lg shadow-espresso-950/10"
+        className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#2B2019] px-6 py-4 text-xs font-bold uppercase tracking-[0.14em] text-white shadow-[0_10px_25px_-12px_rgba(43,32,25,0.55)] transition-all hover:-translate-y-0.5 hover:bg-[#493629] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
       >
         {submitting ? (
           <>
-            <Loader2 className="w-4 h-4 animate-spin" />
-            Verifying…
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Verifying your email...
           </>
         ) : (
-          'Verify Email'
+          <>
+            Verify email
+            <CheckCircle2 className="h-4 w-4 transition-transform group-hover:scale-110" />
+          </>
         )}
       </button>
 
-      <div className="text-center">
+      {/* RESEND */}
+      <div className="border-t border-[#EEE7DF] pt-6 text-center">
+        <p className="text-xs text-[#928275]">
+          Didn't receive your code?
+        </p>
+
         <button
           type="button"
           onClick={handleResend}
-          disabled={resending}
-          className="text-sm text-primary-600 hover:text-primary-700 font-semibold transition-colors disabled:opacity-60"
+          disabled={resending || submitting}
+          className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-[#98734F] transition-colors hover:text-[#493629] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {resending ? 'Sending…' : "Didn't get a code? Resend"}
+          {resending ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Sending new code...
+            </>
+          ) : (
+            <>
+              <RefreshCw className="h-3.5 w-3.5" />
+              Resend verification code
+            </>
+          )}
         </button>
+      </div>
+
+      {/* SECURITY NOTE */}
+      <div className="flex items-center justify-center gap-2 rounded-xl bg-[#F8F4EF] px-4 py-3">
+        <LockKeyhole className="h-3.5 w-3.5 shrink-0 text-[#A17A55]" />
+        <p className="text-center text-[10px] leading-5 text-[#928275]">
+          Your verification code is private. Never share it with anyone.
+        </p>
       </div>
     </form>
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* PAGE CONTENT                                                        */
+/* ------------------------------------------------------------------ */
+
 function VerifyOtpPageContent() {
   const searchParams = useSearchParams();
+
   const redirectTo = searchParams.get('redirect') ?? '';
   const reason = searchParams.get('reason') ?? '';
 
   const registerParams = new URLSearchParams();
+
   if (redirectTo) registerParams.set('redirect', redirectTo);
   if (reason) registerParams.set('reason', reason);
+
   const registerHref = registerParams.toString()
     ? `/register?${registerParams.toString()}`
     : '/register';
 
   return (
-    <main className="relative min-h-screen bg-espresso-50 py-12 px-4 overflow-hidden">
-      
-      {/* Subtle gold glow */}
-      <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[600px] opacity-[0.15]">
-          <div className="absolute inset-0 rounded-full bg-gradient-to-br from-primary-400 via-espresso-400 to-transparent blur-3xl" />
-        </div>
+    <main className="relative min-h-[75vh] overflow-hidden bg-[#FAF8F5] px-4 py-14 sm:py-20">
+
+      {/* BACKGROUND DECORATION */}
+      <div
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        aria-hidden="true"
+      >
+        <div className="absolute -left-40 top-20 h-96 w-96 rounded-full bg-[#D6B58F]/10 blur-[100px]" />
+        <div className="absolute -right-40 bottom-0 h-96 w-96 rounded-full bg-[#A17A55]/10 blur-[100px]" />
+        <div className="absolute left-1/2 top-0 h-[450px] w-[700px] -translate-x-1/2 rounded-full bg-gradient-to-b from-[#E8D7C4]/25 to-transparent blur-3xl" />
       </div>
 
-      <div className="relative max-w-md mx-auto">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl sm:text-4xl font-display font-bold text-espresso-950">
-            Check your email
+      <div className="relative mx-auto max-w-[480px]">
+
+        {/* PAGE HEADING */}
+        <div className="mb-8 text-center">
+
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#E8DCCF] bg-white/80 px-4 py-2 shadow-sm">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#A17A55]" />
+            <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#80664D]">
+              Secure account verification
+            </span>
+          </div>
+
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[#241A15] sm:text-4xl">
+            Verify your email.
           </h1>
-          <p className="text-espresso-500 mt-2">
-            Enter the verification code we sent you.
+
+          <p className="mx-auto mt-3 max-w-sm text-sm leading-7 text-[#887A70]">
+            One quick step to complete your KrownBraids registration
+            and get started.
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl shadow-[0_20px_60px_-15px_rgba(42,34,31,0.1)] border border-espresso-100 p-6 sm:p-8">
-          <Suspense
-            fallback={
-              <div className="text-center py-8 text-espresso-500">Loading…</div>
-            }
-          >
-            <VerifyOtpForm />
-          </Suspense>
+        {/* VERIFICATION CARD */}
+        <div className="overflow-hidden rounded-[28px] border border-[#EAE0D6] bg-white shadow-[0_25px_80px_-35px_rgba(36,26,21,0.25)] sm:rounded-[32px]">
+
+          {/* CARD TOP STRIP */}
+          <div className="relative overflow-hidden bg-[#2B2019] px-7 py-6 sm:px-9">
+            <div className="pointer-events-none absolute -right-8 -top-16 h-48 w-48 rounded-full border border-white/[0.08]" />
+            <div className="pointer-events-none absolute -right-1 -top-9 h-32 w-32 rounded-full border border-white/[0.08]" />
+
+            <div className="relative flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-[#D6B58F]">
+                <Sparkles className="h-5 w-5" />
+              </div>
+
+              <div>
+                <p className="font-display text-lg font-bold text-white">
+                  KrownBraids
+                </p>
+                <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-white/45">
+                  Crowned beauty
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* FORM */}
+          <div className="px-6 py-8 sm:px-9 sm:py-10">
+            <Suspense
+              fallback={
+                <div className="flex flex-col items-center py-16">
+                  <Loader2 className="h-8 w-8 animate-spin text-[#A17A55]" />
+                  <p className="mt-4 text-xs text-[#928275]">
+                    Preparing verification...
+                  </p>
+                </div>
+              }
+            >
+              <VerifyOtpForm />
+            </Suspense>
+          </div>
         </div>
 
-        <p className="text-xs text-espresso-500 text-center mt-8">
+        {/* BACK TO REGISTRATION */}
+        <div className="mt-8 text-center">
           <Link
             href={registerHref}
-            className="text-primary-600 hover:text-primary-700 font-semibold transition-colors"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#887A70] transition-colors hover:text-[#493629]"
           >
+            <ArrowLeft className="h-3.5 w-3.5" />
             Back to registration
           </Link>
-        </p>
+        </div>
+
+        {/* FOOTNOTE */}
+        <div className="mt-8 flex items-center justify-center gap-2 text-[10px] text-[#A18F7E]">
+          <ShieldCheck className="h-3.5 w-3.5" />
+          <span>Secure verification powered by KrownBraids</span>
+        </div>
       </div>
     </main>
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* PAGE                                                                 */
+/* ------------------------------------------------------------------ */
+
 export default function VerifyOtpPage() {
   return (
     <>
       <Header />
+
       <Suspense
         fallback={
-          <main className="relative min-h-screen bg-espresso-50 py-12 px-4">
-            <div className="container-custom text-center py-24">
-              <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-espresso-200 border-t-primary-500 mx-auto" />
+          <main className="flex min-h-[75vh] items-center justify-center bg-[#FAF8F5]">
+            <div className="text-center">
+              <Loader2 className="mx-auto h-9 w-9 animate-spin text-[#A17A55]" />
+              <p className="mt-4 text-xs text-[#928275]">
+                Loading verification...
+              </p>
             </div>
           </main>
         }
       >
         <VerifyOtpPageContent />
       </Suspense>
+
       <Footer />
     </>
   );
