@@ -17,28 +17,29 @@ function SuccessContent() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get('session_id') ?? '';
 
-  const [verifying, setVerifying] = useState(true);
+  const [isChecking, setVerifying] = useState(true);
+  const verifying = !!sessionId && isChecking;
   const [ok, setOk] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const error = sessionId ? null : 'Missing payment session reference.';
   const [bookingId, setBookingId] = useState<number | null>(null);
   const [amount, setAmount] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!sessionId) {
-      setError('Missing payment session reference.');
-      setVerifying(false);
-      return;
-    }
+    if (!sessionId) return;
 
     let attempts = 0;
+    let active = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const MAX = 15;
 
     const check = async () => {
       attempts++;
       try {
         const res = await fetch(`/api/auth/stripe/verify/${sessionId}`);
+        if (!active) return;
         if (res.ok) {
           const data = await res.json();
+          if (!active) return;
           if (data.status === 'SUCCESS') {
             setOk(true);
             setVerifying(false);
@@ -51,15 +52,19 @@ function SuccessContent() {
         console.warn('Verification attempt failed:', err);
       }
 
+      if (!active) return;
       if (attempts < MAX) {
-        setTimeout(check, 2000);
+        retry = setTimeout(check, 2000);
       } else {
         setVerifying(false);
-        setError(null);
       }
     };
 
-    check();
+    void check();
+    return () => {
+      active = false;
+      clearTimeout(retry);
+    };
   }, [sessionId]);
 
   return (

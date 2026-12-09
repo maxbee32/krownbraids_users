@@ -5,14 +5,14 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const GATEWAY_URL =
   process.env.BOOKING_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app';
+  (process.env.BACKEND_URL?.replace(/\/+$/, "") ?? "");
 
 function getFriendlyError(status: number) {
   switch (status) {
     case 400:
       return {
         code: 'INVALID_REQUEST',
-        message: 'We couldn't process this booking request. Please check the details and try again.',
+        message: "We couldn't process this booking request. Please check the details and try again.",
       };
 
     case 401:
@@ -139,11 +139,7 @@ export async function GET(
           : null;
 
       // Keep diagnostic information in server logs only.
-      console.error('[booking-details] Backend request failed:', {
-        bookingId: id,
-        status: upstream.status,
-        backendMessage,
-      });
+      console.error("[booking-details] Backend request failed:");
 
       const friendlyError = getFriendlyError(upstream.status);
 
@@ -166,10 +162,7 @@ export async function GET(
       err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'AbortError');
 
-    console.error('[booking-details] Proxy failed:', {
-      error: err instanceof Error ? err.message : 'Unknown error',
-      timeout: isTimeout,
-    });
+    console.error("[booking-details] Proxy failed:");
 
     return NextResponse.json(
       {

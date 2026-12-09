@@ -76,19 +76,22 @@ export function useSessionExpiry() {
 
   // Check the session whenever the route changes.
   useEffect(() => {
-    const token =
-      localStorage.getItem("authToken") ||
-      localStorage.getItem("adminToken");
+    const pending = window.requestAnimationFrame(() => {
+      const token =
+        localStorage.getItem("authToken") ||
+        localStorage.getItem("adminToken");
 
-    if (!token) {
-      setState((prev) => ({
-        ...prev,
-        showAuthModal: !isPublicPath(pathname),
-      }));
-      return;
-    }
+      if (!token) {
+        setState((prev) => ({
+          ...prev,
+          showAuthModal: !isPublicPath(pathname),
+        }));
+        return;
+      }
 
-    refresh();
+      refresh();
+    });
+    return () => window.cancelAnimationFrame(pending);
   }, [pathname, refresh]);
 
   // Monitor session expiry.

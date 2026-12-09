@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const PAYMENT_URL = (
   process.env.PAYMENT_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/pservice'
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/pservice`
 ).replace(/\/+$/, '');
 
 const BACKEND_URL = `${PAYMENT_URL}/api/v1/auth/try-on/credits`;
@@ -102,9 +102,7 @@ export async function GET(req: NextRequest) {
       text.trimStart().toLowerCase().startsWith('<!doctype html') ||
       text.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[try-on-credits] Backend returned HTML', {
-        status: res.status,
-      });
+      console.error("[try-on-credits] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -145,10 +143,7 @@ export async function GET(req: NextRequest) {
 
     // Validate JSON response.
     if (!contentType.includes('json')) {
-      console.error('[try-on-credits] Unexpected content type', {
-        status: res.status,
-        contentType,
-      });
+      console.error("[try-on-credits] Unexpected content type");
 
       return NextResponse.json(
         {
@@ -168,9 +163,7 @@ export async function GET(req: NextRequest) {
     try {
       data = JSON.parse(text);
     } catch {
-      console.error('[try-on-credits] Invalid JSON response', {
-        status: res.status,
-      });
+      console.error("[try-on-credits] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -186,9 +179,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (!res.ok) {
-      console.error('[try-on-credits] Backend request failed', {
-        status: res.status,
-      });
+      console.error("[try-on-credits] Backend request failed");
 
       return NextResponse.json(
         {
@@ -212,10 +203,7 @@ export async function GET(req: NextRequest) {
       error instanceof Error &&
       (error.name === 'TimeoutError' || error.name === 'AbortError');
 
-    console.error('[try-on-credits] Proxy error', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[try-on-credits] Proxy error");
 
     return NextResponse.json(
       {

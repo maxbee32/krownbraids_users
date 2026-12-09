@@ -96,8 +96,8 @@ export default function ContactPage() {
 
       setSent(true);
       toast.success('Message sent — we will be in touch soon');
-    } catch (err: any) {
-      const msg = err?.message || 'Something went wrong. Please try again.';
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Something went wrong. Please try again.';
       setError(msg);
       toast.error(msg);
     } finally {

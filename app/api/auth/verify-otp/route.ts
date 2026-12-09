@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const AUTH_SERVICE_URL = (
   process.env.AUTH_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/bookingservice'
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bookingservice`
 ).replace(/\/+$/, '');
 
 const BACKEND_URL =
@@ -155,9 +155,7 @@ export async function POST(request: NextRequest) {
       text.trimStart().toLowerCase().startsWith('<!doctype html') ||
       text.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[verify-otp] Backend returned HTML', {
-        status: res.status,
-      });
+      console.error("[verify-otp] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -198,10 +196,7 @@ export async function POST(request: NextRequest) {
 
     // Ensure the backend returned JSON.
     if (!contentType.includes('json')) {
-      console.error('[verify-otp] Unexpected content type', {
-        status: res.status,
-        contentType,
-      });
+      console.error("[verify-otp] Unexpected content type");
 
       return NextResponse.json(
         {
@@ -221,9 +216,7 @@ export async function POST(request: NextRequest) {
     try {
       data = JSON.parse(text);
     } catch {
-      console.error('[verify-otp] Invalid JSON response', {
-        status: res.status,
-      });
+      console.error("[verify-otp] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -240,9 +233,7 @@ export async function POST(request: NextRequest) {
 
     // Return a safe error for unsuccessful responses.
     if (!res.ok) {
-      console.error('[verify-otp] Verification failed', {
-        status: res.status,
-      });
+      console.error("[verify-otp] Verification failed");
 
       return NextResponse.json(
         {
@@ -266,10 +257,7 @@ export async function POST(request: NextRequest) {
       error instanceof Error &&
       (error.name === 'TimeoutError' || error.name === 'AbortError');
 
-    console.error('[verify-otp] Proxy error', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[verify-otp] Proxy error");
 
     return NextResponse.json(
       {

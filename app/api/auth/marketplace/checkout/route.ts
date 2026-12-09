@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL =
   process.env.PAYMENT_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/pservice';
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/pservice`;
 
 function getFriendlyError(status: number) {
   switch (status) {
@@ -147,9 +147,7 @@ export async function POST(req: NextRequest) {
       responseText.trimStart().toLowerCase().startsWith('<!doctype html') ||
       responseText.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[checkout] Payment service returned HTML', {
-        status: upstream.status,
-      });
+      console.error("[checkout] Payment service returned HTML");
 
       return NextResponse.json(
         {
@@ -166,10 +164,7 @@ export async function POST(req: NextRequest) {
 
     if (responseText.length > 0) {
       if (!contentType.includes('json')) {
-        console.error('[checkout] Unexpected backend response', {
-          status: upstream.status,
-          contentType,
-        });
+        console.error("[checkout] Unexpected backend response");
 
         return NextResponse.json(
           {
@@ -184,9 +179,7 @@ export async function POST(req: NextRequest) {
       try {
         backendData = JSON.parse(responseText);
       } catch {
-        console.error('[checkout] Invalid backend JSON', {
-          status: upstream.status,
-        });
+        console.error("[checkout] Invalid backend JSON");
 
         return NextResponse.json(
           {
@@ -203,9 +196,7 @@ export async function POST(req: NextRequest) {
     if (!upstream.ok) {
       const friendlyError = getFriendlyError(upstream.status);
 
-      console.error('[checkout] Backend checkout failed', {
-        status: upstream.status,
-      });
+      console.error("[checkout] Backend checkout failed");
 
       return NextResponse.json(
         {
@@ -225,9 +216,7 @@ export async function POST(req: NextRequest) {
       typeof backendData !== 'object' ||
       Array.isArray(backendData)
     ) {
-      console.error('[checkout] Unexpected successful response structure', {
-        status: upstream.status,
-      });
+      console.error("[checkout] Unexpected successful response structure");
 
       return NextResponse.json(
         {
@@ -251,10 +240,7 @@ export async function POST(req: NextRequest) {
       err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'AbortError');
 
-    console.error('[checkout] Proxy failed', {
-      error: err instanceof Error ? err.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[checkout] Proxy failed");
 
     return NextResponse.json(
       {

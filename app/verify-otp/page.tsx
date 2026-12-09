@@ -311,7 +311,7 @@ function VerifyOtpForm() {
         </div>
 
         <h2 className="font-display text-3xl font-bold text-[#241A15]">
-          You're all set!
+          You&apos;re all set!
         </h2>
 
         <p className="mx-auto mt-3 max-w-xs text-sm leading-7 text-[#887A70]">
@@ -343,7 +343,7 @@ function VerifyOtpForm() {
         </h2>
 
         <p className="mx-auto mt-2 max-w-xs text-xs leading-6 text-[#928275]">
-          We've sent a one-time code to your email.
+          We&apos;ve sent a one-time code to your email.
           Enter the code below to verify your account.
         </p>
 
@@ -443,7 +443,7 @@ function VerifyOtpForm() {
       {/* RESEND */}
       <div className="border-t border-[#EEE7DF] pt-6 text-center">
         <p className="text-xs text-[#928275]">
-          Didn't receive your code?
+          Didn&apos;t receive your code?
         </p>
 
         <button

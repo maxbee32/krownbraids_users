@@ -1031,7 +1031,7 @@ export default function PrivacyPage() {
 
               <p>
                 If you are a parent or guardian with a concern about a
-                child's information, you can contact us at{' '}
+                child&apos;s information, you can contact us at{' '}
                 <a
                   href="mailto:privacy@krownbraids.com"
                   className="font-semibold text-[#8C5D35] hover:underline"

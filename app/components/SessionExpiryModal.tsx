@@ -30,31 +30,22 @@ export default function SessionExpiryModal() {
     setIsRefreshing(true);
 
     try {
-      const token = localStorage.getItem("adminToken");
-
-      if (!token) {
-        router.push("/login");
-        return;
-      }
-
-      const res = await fetch("/api/auth/refresh", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      const res = await fetch("/api/auth/refresh", { method: "POST" });
 
       if (res.ok) {
         const data = await res.json();
 
-        if (data.token) {
-          localStorage.setItem("adminToken", data.token);
+        const newToken = data.data?.token;
+        if (typeof newToken === "string") {
+          localStorage.setItem("authToken", newToken);
+          localStorage.removeItem("adminToken");
+          window.dispatchEvent(new Event("auth-change"));
         } else {
           router.push("/login");
         }
       } else {
+        localStorage.removeItem("authToken");
         localStorage.removeItem("adminToken");
-        localStorage.removeItem("adminData");
         router.push("/login");
       }
     } catch (error) {
@@ -66,6 +57,10 @@ export default function SessionExpiryModal() {
   };
 
   const handleLogout = () => {
+    void fetch("/api/auth/logout", {
+      method: "POST", keepalive: true,
+    }).catch(() => {});
+    localStorage.removeItem("authToken");
     localStorage.removeItem("adminToken");
     localStorage.removeItem("adminData");
     router.push("/login");

@@ -148,13 +148,15 @@ export default function AITryOn({
   const stripRef = useRef<HTMLDivElement>(null);
 
   // Keep the selected style in sync when the parent page changes it.
-  useEffect(() => {
+  const [previousStyle, setPreviousStyle] = useState(selectedStyle);
+  if (previousStyle !== selectedStyle) {
+    setPreviousStyle(selectedStyle);
     if (selectedStyle) {
       setSelectedStyleForTryOn(selectedStyle);
       setErrorMessage(null);
       setFlow({ phase: "idle" });
     }
-  }, [selectedStyle]);
+  }
 
   const stopPolling = useCallback(() => {
     if (pollRef.current) {
@@ -477,12 +479,14 @@ export default function AITryOn({
         typeof startData !== "object" ||
         startData === null ||
         !("taskId" in startData) ||
-        typeof startData.taskId !== "string"
+        typeof startData.taskId !== "string" ||
+        !("taskProof" in startData) || typeof startData.taskProof !== "string"
       ) {
         throw new Error("We couldn't start your hairstyle preview.");
       }
 
       const taskId = startData.taskId;
+      const proof = startData.taskProof;
 
       if (
         "remainingCredits" in startData &&
@@ -517,6 +521,7 @@ export default function AITryOn({
           const statusRes = await fetch(
             `/api/try-on/status?taskId=${encodeURIComponent(taskId)}`,
             {
+              headers: { Authorization: `Bearer ${token}`, "X-Try-On-Task-Proof": proof },
               cache: "no-store",
             }
           );
@@ -565,6 +570,7 @@ export default function AITryOn({
                 body: JSON.stringify({
                   youcamTaskId: taskId,
                   resultUrl: statusData.resultUrl,
+                  recordProof: "recordProof" in statusData ? statusData.recordProof : null,
                 }),
               });
 

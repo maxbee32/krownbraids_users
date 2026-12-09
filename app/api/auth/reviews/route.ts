@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = (
   process.env.BOOKING_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/bookingservice'
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bookingservice`
 ).replace(/\/+$/, '');
 
 function getFriendlyError(status: number) {
@@ -173,9 +173,7 @@ export async function POST(req: NextRequest) {
       responseText.trimStart().toLowerCase().startsWith('<!doctype html') ||
       responseText.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[reviews POST] Backend returned HTML', {
-        status: upstream.status,
-      });
+      console.error("[reviews POST] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -192,10 +190,7 @@ export async function POST(req: NextRequest) {
 
     // Validate JSON response
     if (!contentType.includes('json')) {
-      console.error('[reviews POST] Unexpected response content type', {
-        status: upstream.status,
-        contentType,
-      });
+      console.error("[reviews POST] Unexpected response content type");
 
       return NextResponse.json(
         {
@@ -215,9 +210,7 @@ export async function POST(req: NextRequest) {
     try {
       data = JSON.parse(responseText);
     } catch {
-      console.error('[reviews POST] Invalid JSON response', {
-        status: upstream.status,
-      });
+      console.error("[reviews POST] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -234,9 +227,7 @@ export async function POST(req: NextRequest) {
 
     // Handle backend errors without exposing internal details
     if (!upstream.ok) {
-      console.error('[reviews POST] Review submission failed', {
-        status: upstream.status,
-      });
+      console.error("[reviews POST] Review submission failed");
 
       return NextResponse.json(
         {
@@ -260,10 +251,7 @@ export async function POST(req: NextRequest) {
       err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'AbortError');
 
-    console.error('[reviews POST] Proxy failed', {
-      error: err instanceof Error ? err.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[reviews POST] Proxy failed");
 
     return NextResponse.json(
       {

@@ -209,7 +209,7 @@ export default function FAQPage() {
           <h1 className="font-display text-4xl font-semibold leading-[1.12] tracking-tight sm:text-5xl lg:text-6xl">
             Questions?
             <span className="mt-2 block font-normal italic text-[#D9B991]">
-              We've got answers.
+              We&apos;ve got answers.
             </span>
           </h1>
 
@@ -250,7 +250,7 @@ export default function FAQPage() {
           </div>
 
           <p className="mt-4 text-[11px] text-white/40 sm:mt-5 sm:text-xs">
-            Can't find what you're looking for? We're here to help.
+            Can&apos;t find what you&apos;re looking for? We&apos;re here to help.
           </p>
         </div>
       </section>
@@ -424,16 +424,16 @@ export default function FAQPage() {
             </div>
 
             <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.22em] text-[#D9B991]">
-              We're here for you
+              We&apos;re here for you
             </p>
 
             <h2 className="mt-3 font-display text-2xl font-semibold sm:text-4xl">
-              Didn't find your answer?
+              Didn&apos;t find your answer?
             </h2>
 
             <p className="mt-4 text-sm leading-7 text-white/55">
               Every great experience starts with feeling supported.
-              Reach out to our team and we'll help point you in the right direction.
+              Reach out to our team and we&apos;ll help point you in the right direction.
             </p>
 
             <Link

@@ -1,3 +1,4 @@
+import { taskProof } from "./taskProof";
 
 import { NextRequest, NextResponse } from 'next/server';
 import { readFile } from 'node:fs/promises';
@@ -9,7 +10,7 @@ const YOUCAM_BASE_URL = 'https://yce-api-01.makeupar.com';
 
 const PAYMENT_SERVICE_URL = (
   process.env.PAYMENT_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/pservice'
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/pservice`
 ).replace(/\/+$/, '');
 
 const API_KEY = process.env.YOUCAM_API_KEY;
@@ -145,9 +146,7 @@ async function uploadFileToYouCam(
   const registerData = await parseJsonResponse(registerRes);
 
   if (!registerRes.ok) {
-    console.error('[youcam-upload] File registration failed', {
-      status: registerRes.status,
-    });
+    console.error("[youcam-upload] File registration failed");
 
     throw new RouteError(
       'Unable to prepare your image for processing.',
@@ -242,9 +241,7 @@ async function uploadFileToYouCam(
   });
 
   if (!uploadRes.ok) {
-    console.error('[youcam-upload] File byte upload failed', {
-      status: uploadRes.status,
-    });
+    console.error("[youcam-upload] File byte upload failed");
 
     throw new RouteError(
       'Unable to upload your image. Please try again.',
@@ -259,6 +256,9 @@ async function uploadFileToYouCam(
 export async function POST(req: NextRequest) {
   try {
     // 1. Authenticate the user.
+    if (!process.env.TRY_ON_RECORD_TOKEN?.trim()) {
+      return NextResponse.json({ message: "Try-on unavailable" }, { status: 503 });
+    }
     const auth = req.headers.get('authorization') ?? '';
     const token = auth.startsWith('Bearer ')
       ? auth.slice(7).trim()
@@ -274,7 +274,7 @@ export async function POST(req: NextRequest) {
 
     // 2. Check required configuration before processing.
     if (!API_KEY?.trim()) {
-      console.error('[try-on] YOUCAM_API_KEY is not configured');
+      console.error("[try-on] YOUCAM_API_KEY is not configured");
 
       return errorResponse(
         'The hairstyle service is temporarily unavailable.',
@@ -354,9 +354,7 @@ export async function POST(req: NextRequest) {
     try {
       styleBuffer = await readFile(styleImagePath);
     } catch {
-      console.error('[try-on] Hairstyle reference image is missing', {
-        styleId,
-      });
+      console.error("[try-on] Hairstyle reference image is missing");
 
       return errorResponse(
         'The selected hairstyle image is temporarily unavailable.',
@@ -415,9 +413,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!creditRes.ok) {
-      console.error('[try-on] Credit service rejected the request', {
-        status: creditRes.status,
-      });
+      console.error("[try-on] Credit service rejected the request");
 
       return errorResponse(
         'Could not verify your credits. Please try again.',
@@ -445,10 +441,7 @@ export async function POST(req: NextRequest) {
 
     // 7. Upload the selected hairstyle reference.
     const refFileId = await uploadFileToYouCam(
-      styleBuffer.buffer.slice(
-        styleBuffer.byteOffset,
-        styleBuffer.byteOffset + styleBuffer.byteLength
-      ),
+      Uint8Array.from(styleBuffer).buffer,
       styleFileName,
       'image/jpeg'
     );
@@ -477,9 +470,7 @@ export async function POST(req: NextRequest) {
     const taskData = await parseJsonResponse(taskRes);
 
     if (!taskRes.ok) {
-      console.error('[try-on] YouCam task creation failed', {
-        status: taskRes.status,
-      });
+      console.error("[try-on] YouCam task creation failed");
 
       throw new RouteError(
         'Unable to start hairstyle generation. Please try again.',
@@ -505,6 +496,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         taskId: taskData.data.task_id,
+        taskProof: taskProof(taskData.data.task_id, auth),
         remainingCredits,
       },
       {
@@ -515,10 +507,7 @@ export async function POST(req: NextRequest) {
     );
   } catch (error: unknown) {
     if (error instanceof RouteError) {
-      console.error('[try-on] Request failed', {
-        code: error.code,
-        status: error.status,
-      });
+      console.error("[try-on] Request failed");
 
       return errorResponse(
         error.message,
@@ -532,9 +521,7 @@ export async function POST(req: NextRequest) {
       (error.name === 'TimeoutError' ||
         error.name === 'AbortError');
 
-    console.error('[try-on] Unexpected request failure', {
-      type: isTimeout ? 'timeout' : 'external_service_error',
-    });
+    console.error("[try-on] Unexpected request failure");
 
     return errorResponse(
       isTimeout

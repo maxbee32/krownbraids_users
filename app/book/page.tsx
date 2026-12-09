@@ -213,38 +213,40 @@ function BookPageContent() {
 
   // Authentication and customer prefill
   useEffect(() => {
-    const token = localStorage.getItem('authToken');
+    const pending = window.requestAnimationFrame(() => {
+      const token = localStorage.getItem('authToken');
 
-    if (!token) {
-      const current = window.location.pathname + window.location.search;
-      router.replace(
-        `/login?redirect=${encodeURIComponent(current)}&reason=book`
-      );
-      return;
-    }
+      if (!token) {
+        const current = window.location.pathname + window.location.search;
+        router.replace(
+          `/login?redirect=${encodeURIComponent(current)}&reason=book`
+        );
+        return;
+      }
 
-    setForm((previous) => ({
-      ...previous,
-      customerName:
-        previous.customerName || localStorage.getItem('userName') || '',
-      customerEmail:
-        previous.customerEmail || localStorage.getItem('userEmail') || '',
-      customerPhone:
-        previous.customerPhone || localStorage.getItem('userPhone') || '',
-    }));
+      setForm((previous) => ({
+        ...previous,
+        customerName:
+          previous.customerName || localStorage.getItem('userName') || '',
+        customerEmail:
+          previous.customerEmail || localStorage.getItem('userEmail') || '',
+        customerPhone:
+          previous.customerPhone || localStorage.getItem('userPhone') || '',
+      }));
+    });
+    return () => window.cancelAnimationFrame(pending);
   }, [router]);
 
   // Load salon and service
   useEffect(() => {
-    if (!salonId || !serviceId) {
-      setNotFound(true);
-      setLoading(false);
-      return;
-    }
-
     let active = true;
 
     const load = async () => {
+      if (!salonId || !serviceId) {
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
       try {
         const [salonRes, servicesRes] = await Promise.all([
           fetch(`/api/auth/salons/${salonId}`, { cache: 'no-store' }),
@@ -286,9 +288,10 @@ function BookPageContent() {
       }
     };
 
-    load();
+    const pending = window.setTimeout(load, 0);
 
     return () => {
+      window.clearTimeout(pending);
       active = false;
     };
   }, [salonId, serviceId]);

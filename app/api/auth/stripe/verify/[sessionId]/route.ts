@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = (
   process.env.PAYMENT_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/pservice'
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/pservice`
 ).replace(/\/+$/, '');
 
 function getFriendlyError(status: number) {
@@ -134,9 +134,7 @@ export async function GET(
       rawResponse.trimStart().toLowerCase().startsWith('<!doctype html') ||
       rawResponse.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[stripe-verify] Backend returned HTML', {
-        status: upstream.status,
-      });
+      console.error("[stripe-verify] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -181,10 +179,7 @@ export async function GET(
 
     // Ensure the backend returned JSON.
     if (!contentType.includes('json')) {
-      console.error('[stripe-verify] Unexpected response content type', {
-        status: upstream.status,
-        contentType,
-      });
+      console.error("[stripe-verify] Unexpected response content type");
 
       return NextResponse.json(
         {
@@ -204,9 +199,7 @@ export async function GET(
     try {
       data = JSON.parse(rawResponse);
     } catch {
-      console.error('[stripe-verify] Invalid JSON response', {
-        status: upstream.status,
-      });
+      console.error("[stripe-verify] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -222,9 +215,7 @@ export async function GET(
     }
 
     if (!upstream.ok) {
-      console.error('[stripe-verify] Verification failed', {
-        status: upstream.status,
-      });
+      console.error("[stripe-verify] Verification failed");
 
       return NextResponse.json(
         {
@@ -248,10 +239,7 @@ export async function GET(
       error instanceof Error &&
       (error.name === 'TimeoutError' || error.name === 'AbortError');
 
-    console.error('[stripe-verify] Proxy error', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[stripe-verify] Proxy error");
 
     return NextResponse.json(
       {

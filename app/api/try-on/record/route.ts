@@ -1,12 +1,10 @@
+import { verifyTaskProof } from "../taskProof";
 
 import { NextRequest, NextResponse } from 'next/server';
 
-const PAYMENT_URL = (
-  process.env.PAYMENT_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/pservice'
-).replace(/\/+$/, '');
+const PAYMENT_URL = process.env.BACKEND_URL ? `${process.env.BACKEND_URL.replace(/\/+$/, "")}/pservice` : undefined;
 
-const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN;
+const INTERNAL_TOKEN = process.env.TRY_ON_RECORD_TOKEN;
 
 const BACKEND_URL = `${PAYMENT_URL}/api/v1/auth/try-on/record`;
 
@@ -97,8 +95,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Ensure the internal service token is configured.
-    if (!INTERNAL_TOKEN?.trim()) {
-      console.error('[try-on-record] Internal service token is not configured');
+    if (!PAYMENT_URL || !INTERNAL_TOKEN?.trim()) {
+      console.error("[try-on-record] Try-on recording is not configured");
 
       return NextResponse.json(
         {
@@ -150,16 +148,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const { youcamTaskId, resultUrl, recordProof } = body as Record<string, unknown>;
+    if (typeof youcamTaskId !== "string" || typeof resultUrl !== "string"
+        || !verifyTaskProof(recordProof, youcamTaskId, auth, resultUrl)) {
+      return NextResponse.json({ message: "Not authorized for this result" }, { status: 403 });
+    }
+
     const upstream = await fetch(BACKEND_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Internal-Token': INTERNAL_TOKEN,
+        'X-Try-On-Record-Token': INTERNAL_TOKEN,
         Authorization: auth,
         Accept: 'application/json',
         'ngrok-skip-browser-warning': 'true',
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ youcamTaskId, resultUrl }),
       cache: 'no-store',
       signal: AbortSignal.timeout(15000),
     });
@@ -173,9 +177,7 @@ export async function POST(req: NextRequest) {
       text.trimStart().toLowerCase().startsWith('<!doctype html') ||
       text.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[try-on-record] Backend returned HTML', {
-        status: upstream.status,
-      });
+      console.error("[try-on-record] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -216,10 +218,7 @@ export async function POST(req: NextRequest) {
 
     // Validate JSON response.
     if (!contentType.includes('json')) {
-      console.error('[try-on-record] Unexpected content type', {
-        status: upstream.status,
-        contentType,
-      });
+      console.error("[try-on-record] Unexpected content type");
 
       return NextResponse.json(
         {
@@ -239,9 +238,7 @@ export async function POST(req: NextRequest) {
     try {
       data = JSON.parse(text);
     } catch {
-      console.error('[try-on-record] Invalid JSON response', {
-        status: upstream.status,
-      });
+      console.error("[try-on-record] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -257,9 +254,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!upstream.ok) {
-      console.error('[try-on-record] Backend request failed', {
-        status: upstream.status,
-      });
+      console.error("[try-on-record] Backend request failed");
 
       return NextResponse.json(
         {
@@ -283,10 +278,7 @@ export async function POST(req: NextRequest) {
       error instanceof Error &&
       (error.name === 'TimeoutError' || error.name === 'AbortError');
 
-    console.error('[try-on-record] Proxy error', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[try-on-record] Proxy error");
 
     return NextResponse.json(
       {

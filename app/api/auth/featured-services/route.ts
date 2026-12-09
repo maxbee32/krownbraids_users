@@ -1,16 +1,40 @@
 import { NextResponse } from 'next/server';
 
 const BUSINESS_BASE =
-  'https://75e6-82-36-98-104.ngrok-free.app/bservice';
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bservice`;
 const SERVICES_BASE =
-  'https://75e6-82-36-98-104.ngrok-free.app/servicesservice';
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/servicesservice`;
 
 /* ─────────────────────────────────────────────────────────────
    Cache — 60 seconds.
    The home page may be loaded many times per minute, but we only
    want to hit ngrok once per minute.
    ───────────────────────────────────────────────────────────── */
-let cached: { data: { services: any[] }; expiresAt: number } | null = null;
+interface SalonSummary {
+  id: string | number;
+  name: string;
+  city?: string;
+  status: string;
+  selectedPlanId?: number | null;
+}
+
+interface ServiceSummary {
+  id: string | number;
+  name: string;
+  amount: number;
+  durationMinutes: number;
+  category: string;
+  serviceImages?: string[];
+}
+
+type FeaturedService = ServiceSummary & {
+  salonId: SalonSummary["id"];
+  salonName: string;
+  salonCity?: string;
+  planPriority: number;
+};
+
+let cached: { data: { services: FeaturedService[] }; expiresAt: number } | null = null;
 const CACHE_TTL_MS = 60_000;
 
 export async function GET() {
@@ -36,9 +60,9 @@ export async function GET() {
       return NextResponse.json({ services: [] });
     }
 
-    const salons = await salonsRes.json();
+    const salons: SalonSummary[] = await salonsRes.json();
     const activeSalons = Array.isArray(salons)
-      ? salons.filter((s: any) => s.status === 'ACTIVE')
+      ? salons.filter((s) => s.status === 'ACTIVE')
       : [];
 
     // 2. Sort by plan tier — higher selectedPlanId = higher priority.
@@ -62,7 +86,7 @@ export async function GET() {
 
     // 4. Fetch services for each salon
     const groups = await Promise.all(
-      salonPool.map(async (salon: any) => {
+      salonPool.map(async (salon) => {
         try {
           const res = await fetch(
             `${SERVICES_BASE}/api/v1/auth/services/public/salon/${salon.id}`,
@@ -75,10 +99,10 @@ export async function GET() {
             }
           );
           if (!res.ok) return [];
-          const json = await res.json();
+          const json: ServiceSummary[] | { data?: ServiceSummary[] } = await res.json();
           const list = Array.isArray(json) ? json : json.data ?? [];
 
-          return list.map((s: any) => ({
+          return list.map((s) => ({
             id: s.id,
             name: s.name,
             amount: s.amount,
@@ -100,12 +124,12 @@ export async function GET() {
 
     // 5. Keep only services with at least one image
     const withImages = allServices.filter(
-      (s: any) =>
+      (s) =>
         Array.isArray(s.serviceImages) && s.serviceImages.length > 0
     );
 
     // 6. Group by tier, shuffle within each, concatenate in tier order
-    const tiers: Record<number, any[]> = {};
+    const tiers: Record<number, FeaturedService[]> = {};
     for (const s of withImages) {
       const t = s.planPriority ?? 1;
       if (!tiers[t]) tiers[t] = [];
@@ -116,7 +140,7 @@ export async function GET() {
       .map(Number)
       .sort((a, b) => b - a);
 
-    const result: any[] = [];
+    const result: FeaturedService[] = [];
     for (const t of orderedTiers) {
       result.push(...shuffle(tiers[t]));
     }
@@ -126,7 +150,7 @@ export async function GET() {
 
     return NextResponse.json(data);
   } catch (err) {
-    console.error('featured-services failed:', err);
+    console.error("featured-services failed:");
     return NextResponse.json({ services: [] }, { status: 500 });
   }
 }

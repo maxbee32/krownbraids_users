@@ -305,7 +305,7 @@ export default function ReviewPage() {
 
               <div className="px-7 py-9 text-center sm:px-12">
                 <p className="mx-auto max-w-sm text-sm leading-7 text-[#887A70]">
-                  You've already shared your experience for this
+                  You&apos;ve already shared your experience for this
                   booking. Your feedback helps the salon continue
                   improving its service.
                 </p>

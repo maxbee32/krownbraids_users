@@ -1,6 +1,8 @@
 
 "use client";
 
+import { extractItems, type CollectionResponse, type MarketplaceProductResponse } from "@/lib/collection";
+
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -55,22 +57,13 @@ const proxyImageUrl = (url: string | null | undefined): string => {
   return "/assets/img/placeholder.jpg";
 };
 
-function extractItems(payload: any): any[] {
-  if (Array.isArray(payload)) return payload;
-  if (Array.isArray(payload?.data)) return payload.data;
-  if (Array.isArray(payload?.data?.content)) return payload.data.content;
-  if (Array.isArray(payload?.content)) return payload.content;
-  if (Array.isArray(payload?.products)) return payload.products;
-  return [];
-}
-
 function toNumberOrNull(val: unknown): number | null {
   if (val === null || val === undefined || val === "") return null;
   const n = typeof val === "number" ? val : Number(val);
   return Number.isFinite(n) ? n : null;
 }
 
-function normalizeProduct(raw: any): Product {
+function normalizeProduct(raw: MarketplaceProductResponse): Product {
   return {
     id: String(raw.id ?? raw.productId ?? Math.random()),
     name: raw.name ?? raw.title ?? "Untitled",
@@ -109,7 +102,8 @@ export default function MarketplaceSection() {
         if (!res.ok) throw new Error("Failed to load products");
 
         const payload = await res.json();
-        const rawItems = extractItems(payload);
+        const collection: CollectionResponse<MarketplaceProductResponse> = payload;
+        const rawItems = extractItems(collection);
 
         if (!cancelled) {
           setItems(rawItems.slice(0, 4).map(normalizeProduct));

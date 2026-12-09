@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 const BACKEND_URL =
   process.env.AUTH_SERVICE_URL
     ? `${process.env.AUTH_SERVICE_URL.replace(/\/+$/, '')}/api/v1/auth/users/resend-otp`
-    : 'https://75e6-82-36-98-104.ngrok-free.app/bookingservice/api/v1/auth/users/resend-otp';
+    : `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bookingservice/api/v1/auth/users/resend-otp`;
 
 function getFriendlyError(status: number) {
   switch (status) {
@@ -130,9 +130,7 @@ export async function POST(request: NextRequest) {
       raw.trimStart().toLowerCase().startsWith('<!doctype html') ||
       raw.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[resend-otp] Backend returned HTML', {
-        status: res.status,
-      });
+      console.error("[resend-otp] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -149,10 +147,7 @@ export async function POST(request: NextRequest) {
 
     // Parse JSON safely.
     if (!contentType.includes('json')) {
-      console.error('[resend-otp] Unexpected response content type', {
-        status: res.status,
-        contentType,
-      });
+      console.error("[resend-otp] Unexpected response content type");
 
       return NextResponse.json(
         {
@@ -172,9 +167,7 @@ export async function POST(request: NextRequest) {
     try {
       data = JSON.parse(raw);
     } catch {
-      console.error('[resend-otp] Invalid JSON response', {
-        status: res.status,
-      });
+      console.error("[resend-otp] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -193,9 +186,7 @@ export async function POST(request: NextRequest) {
     if (!res.ok) {
       const friendlyError = getFriendlyError(res.status);
 
-      console.error('[resend-otp] Request failed', {
-        status: res.status,
-      });
+      console.error("[resend-otp] Request failed");
 
       return NextResponse.json(
         {
@@ -219,10 +210,7 @@ export async function POST(request: NextRequest) {
       error instanceof Error &&
       (error.name === 'TimeoutError' || error.name === 'AbortError');
 
-    console.error('[resend-otp] Proxy failed', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[resend-otp] Proxy failed");
 
     return NextResponse.json(
       {

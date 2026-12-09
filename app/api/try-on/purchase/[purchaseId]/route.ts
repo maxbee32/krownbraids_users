@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const PAYMENT_URL = (
   process.env.PAYMENT_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/pservice'
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/pservice`
 ).replace(/\/+$/, '');
 
 const BACKEND_URL = `${PAYMENT_URL}/api/v1/auth/try-on/purchase`;
@@ -131,10 +131,7 @@ export async function GET(
       text.trimStart().toLowerCase().startsWith('<!doctype html') ||
       text.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[try-on-purchase] Backend returned HTML', {
-        status: upstream.status,
-        purchaseId,
-      });
+      console.error("[try-on-purchase] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -175,11 +172,7 @@ export async function GET(
 
     // Validate JSON response.
     if (!contentType.includes('json')) {
-      console.error('[try-on-purchase] Unexpected content type', {
-        status: upstream.status,
-        contentType,
-        purchaseId,
-      });
+      console.error("[try-on-purchase] Unexpected content type");
 
       return NextResponse.json(
         {
@@ -199,10 +192,7 @@ export async function GET(
     try {
       data = JSON.parse(text);
     } catch {
-      console.error('[try-on-purchase] Invalid JSON response', {
-        status: upstream.status,
-        purchaseId,
-      });
+      console.error("[try-on-purchase] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -218,10 +208,7 @@ export async function GET(
     }
 
     if (!upstream.ok) {
-      console.error('[try-on-purchase] Backend request failed', {
-        status: upstream.status,
-        purchaseId,
-      });
+      console.error("[try-on-purchase] Backend request failed");
 
       return NextResponse.json(
         {
@@ -245,10 +232,7 @@ export async function GET(
       error instanceof Error &&
       (error.name === 'TimeoutError' || error.name === 'AbortError');
 
-    console.error('[try-on-purchase] Proxy error', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[try-on-purchase] Proxy error");
 
     return NextResponse.json(
       {

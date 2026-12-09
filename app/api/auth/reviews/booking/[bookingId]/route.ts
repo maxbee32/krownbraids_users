@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = (
   process.env.BOOKING_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/bookingservice'
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bookingservice`
 ).replace(/\/+$/, '');
 
 function getFriendlyError(status: number) {
@@ -155,9 +155,7 @@ export async function GET(
       responseText.trimStart().toLowerCase().startsWith('<!doctype html') ||
       responseText.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[review-by-booking] Backend returned HTML', {
-        status: upstream.status,
-      });
+      console.error("[review-by-booking] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -174,10 +172,7 @@ export async function GET(
 
     // Validate JSON response
     if (!contentType.includes('json')) {
-      console.error('[review-by-booking] Unexpected response content type', {
-        status: upstream.status,
-        contentType,
-      });
+      console.error("[review-by-booking] Unexpected response content type");
 
       return NextResponse.json(
         {
@@ -197,9 +192,7 @@ export async function GET(
     try {
       data = JSON.parse(responseText);
     } catch {
-      console.error('[review-by-booking] Invalid JSON response', {
-        status: upstream.status,
-      });
+      console.error("[review-by-booking] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -218,10 +211,7 @@ export async function GET(
     if (!upstream.ok) {
       const friendlyError = getFriendlyError(upstream.status);
 
-      console.error('[review-by-booking] Backend request failed', {
-        status: upstream.status,
-        bookingId,
-      });
+      console.error("[review-by-booking] Backend request failed");
 
       return NextResponse.json(
         {
@@ -245,10 +235,7 @@ export async function GET(
       err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'AbortError');
 
-    console.error('[review-by-booking] Proxy failed', {
-      error: err instanceof Error ? err.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[review-by-booking] Proxy failed");
 
     return NextResponse.json(
       {

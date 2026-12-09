@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BUSINESS_URL = (
   process.env.BUSINESS_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app'
+  (process.env.BACKEND_URL?.replace(/\/+$/, "") ?? "")
 )
   .replace(/\/+$/, '')
   .replace(/\/bservice$/, '');
@@ -96,9 +96,7 @@ export async function GET(
       text.trimStart().toLowerCase().startsWith('<!doctype html') ||
       text.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[public-salon] Backend returned HTML', {
-        status: res.status,
-      });
+      console.error("[public-salon] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -139,10 +137,7 @@ export async function GET(
 
     // Ensure the backend returned JSON.
     if (!contentType.includes('json')) {
-      console.error('[public-salon] Unexpected content type', {
-        status: res.status,
-        contentType,
-      });
+      console.error("[public-salon] Unexpected content type");
 
       return NextResponse.json(
         {
@@ -162,9 +157,7 @@ export async function GET(
     try {
       data = JSON.parse(text);
     } catch {
-      console.error('[public-salon] Invalid JSON response', {
-        status: res.status,
-      });
+      console.error("[public-salon] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -181,10 +174,7 @@ export async function GET(
 
     // Return a friendly error for unsuccessful backend responses.
     if (!res.ok) {
-      console.error('[public-salon] Backend request failed', {
-        status: res.status,
-        salonId: id,
-      });
+      console.error("[public-salon] Backend request failed");
 
       return NextResponse.json(
         {
@@ -208,10 +198,7 @@ export async function GET(
       err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'AbortError');
 
-    console.error('[public-salon] Proxy error', {
-      error: err instanceof Error ? err.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[public-salon] Proxy error");
 
     return NextResponse.json(
       {

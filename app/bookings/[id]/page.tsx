@@ -34,6 +34,7 @@ import {
 
 import Header from '../../components/Header';
 import Footer from '../../components/Footer';
+import { BookingImageLink } from "@/app/components/BookingImageLink";
 import { resolveBookingImageUrl } from '@/lib/imageUrl';
 import toast from 'react-hot-toast';
 
@@ -151,6 +152,7 @@ export default function BookingDetailsPage() {
   const isPaid = booking?.paymentStatus?.toUpperCase() === 'SUCCESS';
 
   // Only allow changes when the appointment is more than 48 hours away.
+  const [referenceTime] = useState(Date.now);
   const hoursUntilAppointment = (() => {
     if (!booking) return Infinity;
 
@@ -159,7 +161,7 @@ export default function BookingDetailsPage() {
     );
 
     return (
-      (appointment.getTime() - Date.now()) /
+      (appointment.getTime() - referenceTime) /
       (1000 * 60 * 60)
     );
   })();
@@ -624,16 +626,16 @@ export default function BookingDetailsPage() {
                           );
 
                           return (
-                            <a
+                            <BookingImageLink
                               key={`${filename}-${i}`}
-                              href={url}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                              url={url}
+                              tokenKey="authToken"
                               className="group relative aspect-square overflow-hidden rounded-2xl border border-[#EAE0D6] bg-[#FAF8F5]"
                             >
+                              {(imageUrl) => <>
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
-                                src={url}
+                                src={imageUrl}
                                 alt={`Reference ${i + 1}`}
                                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                               />
@@ -643,7 +645,8 @@ export default function BookingDetailsPage() {
                               <span className="absolute bottom-2 left-2 rounded-lg bg-black/50 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur-sm">
                                 Photo {i + 1}
                               </span>
-                            </a>
+                            </>}
+                            </BookingImageLink>
                           );
                         })}
                       </div>
@@ -825,7 +828,7 @@ export default function BookingDetailsPage() {
                   </div>
 
                   <p className="mt-3 font-display text-lg font-bold text-[#2B2019]">
-                    We're here to help.
+                    We&apos;re here to help.
                   </p>
 
                   <p className="mt-2 text-[11px] leading-6 text-[#887A70]">
@@ -921,7 +924,7 @@ export default function BookingDetailsPage() {
                         booking.amountPaid ?? booking.amount ?? 0
                       ).toFixed(2)}
                     </strong>{' '}
-                    may be subject to the salon's refund policy.
+                    may be subject to the salon&apos;s refund policy.
                   </>
                 )}
               </p>

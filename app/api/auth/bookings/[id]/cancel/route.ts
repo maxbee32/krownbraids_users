@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL =
   process.env.BOOKING_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/bookingservice';
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bookingservice`;
 
 function getFriendlyError(status: number) {
   switch (status) {
@@ -137,10 +137,7 @@ export async function PATCH(
       try {
         backendData = JSON.parse(responseText);
       } catch {
-        console.error('[bookings cancel] Backend returned invalid JSON', {
-          bookingId,
-          status: upstream.status,
-        });
+        console.error("[bookings cancel] Backend returned invalid JSON");
 
         return NextResponse.json(
           {
@@ -158,10 +155,7 @@ export async function PATCH(
       const friendlyError = getFriendlyError(upstream.status);
 
       // Log diagnostic information without returning backend details.
-      console.error('[bookings cancel] Backend cancellation failed', {
-        bookingId,
-        status: upstream.status,
-      });
+      console.error("[bookings cancel] Backend cancellation failed");
 
       return NextResponse.json(
         {
@@ -174,11 +168,7 @@ export async function PATCH(
 
     // Handle unexpected non-JSON backend responses
     if (responseText && !contentType.includes('application/json')) {
-      console.error('[bookings cancel] Unexpected backend response', {
-        bookingId,
-        status: upstream.status,
-        contentType,
-      });
+      console.error("[bookings cancel] Unexpected backend response");
 
       return NextResponse.json(
         {
@@ -200,11 +190,7 @@ export async function PATCH(
       err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'AbortError');
 
-    console.error('[bookings cancel] Proxy failed', {
-      bookingId,
-      error: err instanceof Error ? err.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[bookings cancel] Proxy failed");
 
     return NextResponse.json(
       {

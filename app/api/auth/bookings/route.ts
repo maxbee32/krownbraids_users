@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 const BACKEND_URL =
   process.env.BOOKING_SERVICE_URL ||
   process.env.AUTH_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/bookingservice';
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bookingservice`;
 
 function getFriendlyError(status: number, action: 'CREATE' | 'FETCH') {
   const messages = {
@@ -101,9 +101,7 @@ async function relay(
     try {
       backendData = JSON.parse(responseText);
     } catch {
-      console.error(`[bookings ${action}] Invalid backend JSON`, {
-        status: upstream.status,
-      });
+      console.error("[customer-api] Request failed");
 
       return NextResponse.json(
         {
@@ -120,10 +118,7 @@ async function relay(
   if (!upstream.ok) {
     const friendlyError = getFriendlyError(upstream.status, action);
 
-    console.error(`[bookings ${action}] Backend request failed`, {
-      status: upstream.status,
-      contentType,
-    });
+    console.error("[customer-api] Request failed");
 
     return NextResponse.json(
       {
@@ -136,10 +131,7 @@ async function relay(
 
   // Reject unexpected non-JSON responses
   if (responseText && !contentType.includes('application/json')) {
-    console.error(`[bookings ${action}] Unexpected backend response`, {
-      status: upstream.status,
-      contentType,
-    });
+    console.error("[customer-api] Request failed");
 
     return NextResponse.json(
       {
@@ -165,10 +157,7 @@ function handleProxyError(
     err instanceof Error &&
     (err.name === 'TimeoutError' || err.name === 'AbortError');
 
-  console.error(`[bookings ${action}] Proxy failed`, {
-    error: err instanceof Error ? err.message : 'Unknown error',
-    isTimeout,
-  });
+  console.error("[customer-api] Request failed");
 
   return NextResponse.json(
     {

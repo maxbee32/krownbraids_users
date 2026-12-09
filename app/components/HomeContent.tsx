@@ -598,7 +598,7 @@ export default function HomeContent() {
               </h3>
 
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#756B62]">
-                We couldn't find any salons matching your search. Try another
+                We couldn&apos;t find any salons matching your search. Try another
                 location or explore all available salons.
               </p>
 

@@ -168,7 +168,7 @@ export default function LoginForm() {
 
       // Save authentication state before navigation.
       localStorage.setItem('authToken', data.token);
-      localStorage.setItem('adminToken', data.token);
+      localStorage.removeItem('adminToken');
 
       if (data.userId) {
         localStorage.setItem('userId', String(data.userId));

@@ -39,24 +39,27 @@ export default function WishlistPage() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem('authToken');
+    let unsubscribe: (() => void) | undefined;
+    const pending = window.requestAnimationFrame(() => {
+      const token = localStorage.getItem('authToken');
 
-    setIsAuthenticated(Boolean(token));
-
-    if (!token) {
-      setAuthModalOpen(true);
+      setIsAuthenticated(Boolean(token));
       setMounted(true);
-      return;
-    }
 
-    setItems(getWishlist());
-    setMounted(true);
+      if (!token) {
+        setAuthModalOpen(true);
+        return;
+      }
 
-    const unsubscribe = subscribeWishlist(() => {
-      setItems(getWishlist());
+      const sync = () => setItems(getWishlist());
+      sync();
+      unsubscribe = subscribeWishlist(sync);
     });
 
-    return unsubscribe;
+    return () => {
+      window.cancelAnimationFrame(pending);
+      unsubscribe?.();
+    };
   }, []);
 
   const handleRemove = (item: WishlistItem) => {
@@ -304,8 +307,9 @@ function WishlistCard({
 
   const showImage = Boolean(item.image) && !imageError;
 
+  const [referenceTime] = useState(Date.now);
   const savedAgo = (() => {
-    const diffMs = Math.max(0, Date.now() - item.addedAt);
+    const diffMs = Math.max(0, referenceTime - item.addedAt);
     const diffMin = Math.floor(diffMs / 60000);
 
     if (diffMin < 1) return 'Just saved';

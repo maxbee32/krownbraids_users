@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = (
   process.env.BUSINESS_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/bservice'
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bservice`
 ).replace(/\/+$/, '');
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -79,9 +79,7 @@ export async function GET(
     });
 
     if (!backendResponse.ok) {
-      console.error('[salon-images] Backend image request failed', {
-        status: backendResponse.status,
-      });
+      console.error("[salon-images] Backend image request failed");
 
       return imageError(
         backendResponse.status === 404
@@ -101,7 +99,7 @@ export async function GET(
       .toLowerCase();
 
     if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
-      console.error('[salon-images] Unsupported image content type');
+      console.error("[salon-images] Unsupported image content type");
       return imageError(502);
     }
 
@@ -147,9 +145,7 @@ export async function GET(
       (error.name === 'TimeoutError' ||
         error.name === 'AbortError');
 
-    console.error('[salon-images] Image proxy failed', {
-      type: isTimeout ? 'timeout' : 'upstream_error',
-    });
+    console.error("[salon-images] Image proxy failed");
 
     return imageError(isTimeout ? 504 : 502);
   }

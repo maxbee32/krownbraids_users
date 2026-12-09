@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 
 const BACKEND_URL =
-  'https://75e6-82-36-98-104.ngrok-free.app/bservice/api/v1/auth/business/salons/get-all-salons';
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bservice/api/v1/auth/business/salons/get-all-salons`;
 
 export async function GET() {
   try {
-    console.log('=== Fetch All Salons ===');
-    console.log('Backend URL:', BACKEND_URL);
+    ;
+    ;
 
     const response = await fetch(BACKEND_URL, {
       method: 'GET',
@@ -17,13 +17,13 @@ export async function GET() {
       cache: 'no-store',
     });
 
-    console.log('Backend response status:', response.status);
+    ;
 
     const rawResponse = await response.text();
 
-    console.log('Backend raw response:', rawResponse);
+    ;
 
-    let data: any;
+    let data: { message?: string; error?: string } | null;
 
     try {
       data = JSON.parse(rawResponse);
@@ -45,7 +45,7 @@ export async function GET() {
 
     return NextResponse.json(data, { status: 200 });
   } catch (error) {
-    console.error('Salons proxy error:', error);
+    console.error("Salons proxy error:");
 
     return NextResponse.json(
       {

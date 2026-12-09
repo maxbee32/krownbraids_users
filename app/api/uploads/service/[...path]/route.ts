@@ -2,10 +2,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 const DEFAULT_BASE_URL =
-  'https://75e6-82-36-98-104.ngrok-free.app';
+  (process.env.BACKEND_URL?.replace(/\/+$/, "") ?? "");
 
 const SERVICES_BASE_URL = (
-  process.env.SERVICES_SERVICE_URL || DEFAULT_BASE_URL
+  process.env.SERVICES_SERVICE_URL || `${DEFAULT_BASE_URL}/servicesservice`
 ).replace(/\/+$/, '');
 
 const BUSINESS_BASE_URL = (
@@ -57,7 +57,7 @@ function buildCandidateUrls(path: string[]): string[] {
   return [
     `${SERVICES_BASE_URL}/api/v1/auth/images/services/${filePath}`,
     `${BUSINESS_BASE_URL}/api/v1/auth/images/services/${filePath}`,
-    `${SERVICES_BASE_URL}/servicesservice/api/v1/auth/images/services/${filePath}`,
+
   ];
 }
 
@@ -94,7 +94,7 @@ export async function GET(
           redirect: 'error',
         });
       } catch {
-        console.error('[service-images] Candidate request failed');
+        console.error("[service-images] Candidate request failed");
 
         // Try the next configured service location.
         continue;
@@ -108,9 +108,7 @@ export async function GET(
 
         // Do not hide authentication or server errors by trying
         // unrelated service locations.
-        console.error('[service-images] Upstream returned an error', {
-          status: upstream.status,
-        });
+        console.error("[service-images] Upstream returned an error");
 
         return imageError(
           upstream.status >= 500 ? 502 : upstream.status
@@ -125,7 +123,7 @@ export async function GET(
         .toLowerCase();
 
       if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
-        console.error('[service-images] Unsupported content type');
+        console.error("[service-images] Unsupported content type");
         return imageError(502);
       }
 
@@ -172,9 +170,7 @@ export async function GET(
       (error.name === 'TimeoutError' ||
         error.name === 'AbortError');
 
-    console.error('[service-images] Proxy failed', {
-      type: isTimeout ? 'timeout' : 'unexpected_error',
-    });
+    console.error("[service-images] Proxy failed");
 
     return imageError(isTimeout ? 504 : 502);
   }

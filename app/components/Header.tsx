@@ -26,7 +26,14 @@ export default function Header() {
   const router = useRouter();
   const pathname = usePathname();
 
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [menu, setMenu] = useState({ pathname, open: false });
+  const isMenuOpen = menu.pathname === pathname && menu.open;
+  const setIsMenuOpen = (value: boolean | ((open: boolean) => boolean)) => {
+    setMenu((previous) => ({
+      pathname,
+      open: typeof value === "function" ? value(previous.pathname === pathname && previous.open) : value,
+    }));
+  };
   const [isAuthed, setIsAuthed] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [wishlistCount, setWishlistCount] = useState(0);
@@ -34,8 +41,6 @@ export default function Header() {
 
   // Authentication and wishlist
   useEffect(() => {
-    setMounted(true);
-
     const checkAuth = () => {
       setIsAuthed(!!localStorage.getItem('authToken'));
     };
@@ -44,8 +49,11 @@ export default function Header() {
       setWishlistCount(getWishlistCount());
     };
 
-    checkAuth();
-    checkWishlist();
+    const pending = window.requestAnimationFrame(() => {
+      setMounted(true);
+      checkAuth();
+      checkWishlist();
+    });
 
     window.addEventListener('storage', checkAuth);
     window.addEventListener('auth-change', checkAuth);
@@ -53,6 +61,7 @@ export default function Header() {
     const unsubscribeWishlist = subscribeWishlist(checkWishlist);
 
     return () => {
+      window.cancelAnimationFrame(pending);
       window.removeEventListener('storage', checkAuth);
       window.removeEventListener('auth-change', checkAuth);
       unsubscribeWishlist();
@@ -140,16 +149,15 @@ export default function Header() {
   }, [isMenuOpen]);
 
   // Close menu when navigating
-  useEffect(() => {
-    setIsMenuOpen(false);
-  }, [pathname]);
-
   const closeMenu = () => {
     setIsMenuOpen(false);
   };
 
   // Sign out
   const handleSignOut = () => {
+    void fetch('/api/auth/logout', {
+      method: 'POST', keepalive: true,
+    }).catch(() => {});
     localStorage.removeItem('authToken');
     localStorage.removeItem('adminToken');
     localStorage.removeItem('userId');
@@ -205,7 +213,6 @@ export default function Header() {
               <Logo
                 onClick={closeMenu}
                 size="md"
-                variant="dark"
               />
             </div>
 

@@ -1,6 +1,8 @@
 
 'use client';
 
+import { extractItems, type CollectionResponse } from "@/lib/collection";
+
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -129,15 +131,6 @@ const FILTERS = [
   { value: 'DELIVERED', label: 'Delivered' },
 ];
 
-function extractItems(payload: any): any[] {
-  if (Array.isArray(payload)) return payload;
-  if (Array.isArray(payload?.data)) return payload.data;
-  if (Array.isArray(payload?.data?.content)) return payload.data.content;
-  if (Array.isArray(payload?.content)) return payload.content;
-
-  return [];
-}
-
 const proxyImageUrl = (url: string | null | undefined): string => {
   if (!url) return '';
   if (url.startsWith('blob:') || url.startsWith('data:')) return url;
@@ -187,19 +180,22 @@ export default function OrdersPage() {
   /* -------------------------------------------------------------- */
 
   useEffect(() => {
-    const token =
-      localStorage.getItem('authToken') ||
-      localStorage.getItem('adminToken');
+    const pending = window.requestAnimationFrame(() => {
+      const token =
+        localStorage.getItem('authToken') ||
+        localStorage.getItem('adminToken');
 
-    const authenticated = Boolean(token);
+      const authenticated = Boolean(token);
 
-    setIsAuthenticated(authenticated);
+      setIsAuthenticated(authenticated);
 
-    if (!authenticated) {
-      setAuthModalOpen(true);
-    }
+      if (!authenticated) {
+        setAuthModalOpen(true);
+      }
 
-    setMounted(true);
+      setMounted(true);
+    });
+    return () => window.cancelAnimationFrame(pending);
   }, []);
 
   /* -------------------------------------------------------------- */
@@ -242,10 +238,11 @@ export default function OrdersPage() {
       }
 
       const json = await res.json();
-      const raw = extractItems(json);
+      const collection: CollectionResponse<Omit<OrderRow, "total"> & { total?: number | string; items?: unknown[] }> = json;
+      const raw = extractItems(collection);
 
       setOrders(
-        raw.map((o: any) => ({
+        raw.map((o) => ({
           id: o.id,
           orderNumber: o.orderNumber,
           total: Number(o.total ?? 0),
@@ -264,9 +261,9 @@ export default function OrdersPage() {
           shippingCountry: o.shippingCountry,
         }))
       );
-    } catch (err: any) {
+    } catch (err) {
       console.error('[orders] load failed:', err);
-      setError(err.message || 'Failed to load orders');
+      setError(err instanceof Error ? err.message : 'Failed to load orders');
     } finally {
       setLoading(false);
     }
@@ -275,7 +272,8 @@ export default function OrdersPage() {
   useEffect(() => {
     if (!mounted || !isAuthenticated) return;
 
-    loadOrders();
+    const pending = window.setTimeout(loadOrders, 0);
+    return () => window.clearTimeout(pending);
   }, [mounted, isAuthenticated, loadOrders]);
 
   /* -------------------------------------------------------------- */
@@ -426,7 +424,7 @@ export default function OrdersPage() {
                   </div>
 
                   <h2 className="font-display text-2xl font-semibold text-[#211812]">
-                    We couldn't load your orders.
+                    We couldn&apos;t load your orders.
                   </h2>
 
                   <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-[#88796D]">

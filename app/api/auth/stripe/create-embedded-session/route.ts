@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = (
   process.env.PAYMENT_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/pservice'
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/pservice`
 ).replace(/\/+$/, '');
 
 const ENDPOINT =
@@ -154,9 +154,7 @@ export async function POST(req: NextRequest) {
       rawResponse.trimStart().toLowerCase().startsWith('<!doctype html') ||
       rawResponse.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[stripe-proxy] Backend returned HTML', {
-        status: upstream.status,
-      });
+      console.error("[stripe-proxy] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -201,10 +199,7 @@ export async function POST(req: NextRequest) {
 
     // Validate JSON response.
     if (!contentType.includes('json')) {
-      console.error('[stripe-proxy] Unexpected response content type', {
-        status: upstream.status,
-        contentType,
-      });
+      console.error("[stripe-proxy] Unexpected response content type");
 
       return NextResponse.json(
         {
@@ -224,9 +219,7 @@ export async function POST(req: NextRequest) {
     try {
       data = JSON.parse(rawResponse);
     } catch {
-      console.error('[stripe-proxy] Invalid JSON response', {
-        status: upstream.status,
-      });
+      console.error("[stripe-proxy] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -242,9 +235,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!upstream.ok) {
-      console.error('[stripe-proxy] Checkout request failed', {
-        status: upstream.status,
-      });
+      console.error("[stripe-proxy] Checkout request failed");
 
       return NextResponse.json(
         {
@@ -268,10 +259,7 @@ export async function POST(req: NextRequest) {
       error instanceof Error &&
       (error.name === 'TimeoutError' || error.name === 'AbortError');
 
-    console.error('[stripe-proxy] Request failed', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[stripe-proxy] Request failed");
 
     return NextResponse.json(
       {

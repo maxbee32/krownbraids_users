@@ -214,6 +214,7 @@ export default function ReschedulePage() {
     };
   }, [bookingId, router]);
 
+  const [referenceTime] = useState(Date.now);
   const hoursUntilAppointment = (() => {
     if (!booking) return Infinity;
 
@@ -222,7 +223,7 @@ export default function ReschedulePage() {
     );
 
     return (
-      (appointment.getTime() - Date.now()) /
+      (appointment.getTime() - referenceTime) /
       (1000 * 60 * 60)
     );
   })();

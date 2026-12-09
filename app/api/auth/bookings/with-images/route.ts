@@ -3,7 +3,7 @@
 
 // const BACKEND_URL =
 //   process.env.BOOKING_SERVICE_URL ||
-//   'https://75e6-82-36-98-104.ngrok-free.app/bservice';
+//   `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bservice`;
 
 // export async function POST(req: NextRequest) {
 //   try {
@@ -49,7 +49,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL =
   process.env.BOOKING_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/bookingservice';
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bookingservice`;
 
 function getFriendlyError(status: number) {
   switch (status) {
@@ -191,9 +191,7 @@ export async function POST(req: NextRequest) {
       try {
         backendData = JSON.parse(responseText);
       } catch {
-        console.error('[bookings/with-images] Invalid backend JSON', {
-          status: upstream.status,
-        });
+        console.error("[bookings/with-images] Invalid backend JSON");
 
         return NextResponse.json(
           {
@@ -210,10 +208,7 @@ export async function POST(req: NextRequest) {
     if (!upstream.ok) {
       const friendlyError = getFriendlyError(upstream.status);
 
-      console.error('[bookings/with-images] Backend request failed', {
-        status: upstream.status,
-        contentType: respContentType,
-      });
+      console.error("[bookings/with-images] Backend request failed");
 
       return NextResponse.json(
         {
@@ -229,10 +224,7 @@ export async function POST(req: NextRequest) {
       responseText.length > 0 &&
       !respContentType.includes('application/json')
     ) {
-      console.error('[bookings/with-images] Unexpected backend response', {
-        status: upstream.status,
-        contentType: respContentType,
-      });
+      console.error("[bookings/with-images] Unexpected backend response");
 
       return NextResponse.json(
         {
@@ -254,10 +246,7 @@ export async function POST(req: NextRequest) {
       err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'AbortError');
 
-    console.error('[bookings/with-images] Proxy failed', {
-      error: err instanceof Error ? err.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[bookings/with-images] Proxy failed");
 
     return NextResponse.json(
       {

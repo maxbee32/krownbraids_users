@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const SERVICES_URL = (
   process.env.SERVICES_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app'
+  (process.env.BACKEND_URL?.replace(/\/+$/, "") ?? "")
 )
   .replace(/\/+$/, '')
   .replace(/\/servicesservice$/, '');
@@ -125,10 +125,7 @@ export async function GET(
       rawResponse.trimStart().toLowerCase().startsWith('<!doctype html') ||
       rawResponse.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[salon-services] Backend returned HTML', {
-        status: response.status,
-        salonId,
-      });
+      console.error("[salon-services] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -169,11 +166,7 @@ export async function GET(
 
     // Validate JSON response.
     if (!contentType.includes('json')) {
-      console.error('[salon-services] Unexpected content type', {
-        status: response.status,
-        contentType,
-        salonId,
-      });
+      console.error("[salon-services] Unexpected content type");
 
       return NextResponse.json(
         {
@@ -193,10 +186,7 @@ export async function GET(
     try {
       data = JSON.parse(rawResponse);
     } catch {
-      console.error('[salon-services] Invalid JSON response', {
-        status: response.status,
-        salonId,
-      });
+      console.error("[salon-services] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -212,10 +202,7 @@ export async function GET(
     }
 
     if (!response.ok) {
-      console.error('[salon-services] Backend request failed', {
-        status: response.status,
-        salonId,
-      });
+      console.error("[salon-services] Backend request failed");
 
       return NextResponse.json(
         {
@@ -239,10 +226,7 @@ export async function GET(
       error instanceof Error &&
       (error.name === 'TimeoutError' || error.name === 'AbortError');
 
-    console.error('[salon-services] Proxy error', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[salon-services] Proxy error");
 
     return NextResponse.json(
       {

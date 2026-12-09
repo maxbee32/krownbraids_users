@@ -1,8 +1,9 @@
+import { sameOrigin, setRefreshCookie } from "../customerSession";
 
 import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL =
-  'https://75e6-82-36-98-104.ngrok-free.app/bookingservice/api/v1/auth/users/login';
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bookingservice/api/v1/auth/users/login`;
 
 function getFriendlyError(status: number) {
   switch (status) {
@@ -58,6 +59,7 @@ function getFriendlyError(status: number) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!sameOrigin(request)) return NextResponse.json({ message: "Invalid origin" }, { status: 403 });
   try {
     // Parse incoming request
     let body: unknown;
@@ -153,9 +155,7 @@ export async function POST(request: NextRequest) {
       raw.trimStart().toLowerCase().startsWith('<!doctype html') ||
       raw.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[auth login] Authentication service returned HTML', {
-        status: upstream.status,
-      });
+      console.error("[auth login] Authentication service returned HTML");
 
       return NextResponse.json(
         {
@@ -172,10 +172,7 @@ export async function POST(request: NextRequest) {
 
     if (raw.length > 0) {
       if (!contentType.includes('application/json')) {
-        console.error('[auth login] Unexpected backend response', {
-          status: upstream.status,
-          contentType,
-        });
+        console.error("[auth login] Unexpected backend response");
 
         return NextResponse.json(
           {
@@ -190,9 +187,7 @@ export async function POST(request: NextRequest) {
       try {
         backendData = JSON.parse(raw);
       } catch {
-        console.error('[auth login] Invalid backend JSON', {
-          status: upstream.status,
-        });
+        console.error("[auth login] Invalid backend JSON");
 
         return NextResponse.json(
           {
@@ -209,9 +204,7 @@ export async function POST(request: NextRequest) {
     if (!upstream.ok) {
       const friendlyError = getFriendlyError(upstream.status);
 
-      console.warn('[auth login] Authentication failed', {
-        status: upstream.status,
-      });
+      console.warn("[auth login] Authentication failed");
 
       return NextResponse.json(
         {
@@ -224,7 +217,7 @@ export async function POST(request: NextRequest) {
 
     // Successful login: preserve backend token and user data
     if (!backendData || typeof backendData !== 'object') {
-      console.error('[auth login] Unexpected successful response structure');
+      console.error("[auth login] Unexpected successful response structure");
 
       return NextResponse.json(
         {
@@ -236,21 +229,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json(backendData, {
+    if (!backendData || typeof backendData !== "object" || !("refreshToken" in backendData)) {
+      return NextResponse.json({ message: "Session unavailable" }, { status: 502 });
+    }
+    const { refreshToken, ...publicData } = backendData;
+    if (typeof refreshToken !== "string") {
+      return NextResponse.json({ message: "Session unavailable" }, { status: 502 });
+    }
+    return setRefreshCookie(NextResponse.json(publicData, {
       status: upstream.status,
       headers: {
         'Cache-Control': 'no-store',
       },
-    });
+    }), refreshToken);
   } catch (err) {
     const isTimeout =
       err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'AbortError');
 
-    console.error('[auth login] Proxy failed', {
-      error: err instanceof Error ? err.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[auth login] Proxy failed");
 
     return NextResponse.json(
       {

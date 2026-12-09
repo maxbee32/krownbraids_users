@@ -371,6 +371,7 @@ export default function ForgotPasswordPage() {
               {/* Bottom navigation */}
               <div className="mt-8 border-t border-[#EEE8E0] pt-6 text-center">
                 <p className="text-sm text-[#88796D]">
+                  <Link href="/reset-password" className="mr-3 underline">Enter your recovery code</Link>
                   Remember your password?{' '}
                   <Link
                     href="/login"

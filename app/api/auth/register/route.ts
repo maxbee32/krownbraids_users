@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 const BACKEND_URL =
   process.env.AUTH_SERVICE_URL
     ? `${process.env.AUTH_SERVICE_URL.replace(/\/+$/, '')}/api/v1/auth/users/register`
-    : 'https://75e6-82-36-98-104.ngrok-free.app/bookingservice/api/v1/auth/users/register';
+    : `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/bookingservice/api/v1/auth/users/register`;
 
 function getFriendlyError(status: number) {
   switch (status) {
@@ -183,9 +183,7 @@ export async function POST(request: NextRequest) {
       raw.trimStart().toLowerCase().startsWith('<!doctype html') ||
       raw.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[auth/register] Backend returned HTML', {
-        status: res.status,
-      });
+      console.error("[auth/register] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -207,9 +205,7 @@ export async function POST(request: NextRequest) {
       try {
         data = JSON.parse(raw);
       } catch {
-        console.error('[auth/register] Invalid JSON response', {
-          status: res.status,
-        });
+        console.error("[auth/register] Invalid JSON response");
 
         return NextResponse.json(
           {
@@ -224,10 +220,7 @@ export async function POST(request: NextRequest) {
         );
       }
     } else {
-      console.error('[auth/register] Unexpected response content type', {
-        status: res.status,
-        contentType,
-      });
+      console.error("[auth/register] Unexpected response content type");
 
       return NextResponse.json(
         {
@@ -246,9 +239,7 @@ export async function POST(request: NextRequest) {
     if (!res.ok) {
       const friendlyError = getFriendlyError(res.status);
 
-      console.error('[auth/register] Registration failed', {
-        status: res.status,
-      });
+      console.error("[auth/register] Registration failed");
 
       return NextResponse.json(
         {
@@ -274,10 +265,7 @@ export async function POST(request: NextRequest) {
       error instanceof Error &&
       (error.name === 'TimeoutError' || error.name === 'AbortError');
 
-    console.error('[auth/register] Proxy failed', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[auth/register] Proxy failed");
 
     return NextResponse.json(
       {

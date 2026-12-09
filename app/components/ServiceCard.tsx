@@ -37,17 +37,16 @@ export default function ServiceCard({
   const router = useRouter();
 
   const [liked, setLiked] = useState(false);
-  const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [validImages, setValidImages] = useState<string[]>([]);
-
-  useEffect(() => {
-    const images = (service.serviceImages || [])
-      .map((img) => resolveImageUrl(img))
-      .filter(Boolean);
-
-    setValidImages(images);
-    setActiveImageIndex(0);
-  }, [service.serviceImages]);
+  const imageSet = service.serviceImages;
+  const validImages = (imageSet || []).map(resolveImageUrl).filter(Boolean);
+  const [imageSelection, setImageSelection] = useState({ images: imageSet, index: 0 });
+  const activeImageIndex = imageSelection.images === imageSet ? imageSelection.index : 0;
+  const setActiveImageIndex = (value: number | ((index: number) => number)) => {
+    setImageSelection((previous) => ({
+      images: imageSet,
+      index: typeof value === "function" ? value(previous.images === imageSet ? previous.index : 0) : value,
+    }));
+  };
 
   const bookHref = `/book?salonId=${salonId}&serviceId=${service.id}`;
 

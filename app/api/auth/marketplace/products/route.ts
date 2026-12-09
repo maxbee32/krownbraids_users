@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL =
   process.env.SUPPLIER_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/supservice';
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice`;
 
 const PRODUCTS_ENDPOINT = `${BACKEND_URL.replace(/\/+$/, '')}/api/v1/auth/marketplace/products`;
 
@@ -92,9 +92,7 @@ export async function GET(request: NextRequest) {
       rawResponse.trimStart().toLowerCase().startsWith('<!doctype html') ||
       rawResponse.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[marketplace-products] Backend returned HTML', {
-        status: backendResponse.status,
-      });
+      console.error("[marketplace-products] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -112,10 +110,7 @@ export async function GET(request: NextRequest) {
 
     // Validate JSON response.
     if (!contentType.includes('json')) {
-      console.error('[marketplace-products] Unexpected content type', {
-        status: backendResponse.status,
-        contentType,
-      });
+      console.error("[marketplace-products] Unexpected content type");
 
       return NextResponse.json(
         {
@@ -136,9 +131,7 @@ export async function GET(request: NextRequest) {
     try {
       data = JSON.parse(rawResponse);
     } catch {
-      console.error('[marketplace-products] Invalid JSON response', {
-        status: backendResponse.status,
-      });
+      console.error("[marketplace-products] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -158,9 +151,7 @@ export async function GET(request: NextRequest) {
     if (!backendResponse.ok) {
       const friendlyError = getFriendlyError(backendResponse.status);
 
-      console.error('[marketplace-products] Backend request failed', {
-        status: backendResponse.status,
-      });
+      console.error("[marketplace-products] Backend request failed");
 
       return NextResponse.json(
         {
@@ -187,10 +178,7 @@ export async function GET(request: NextRequest) {
       error instanceof Error &&
       (error.name === 'TimeoutError' || error.name === 'AbortError');
 
-    console.error('[marketplace-products] Proxy failed', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[marketplace-products] Proxy failed");
 
     return NextResponse.json(
       {

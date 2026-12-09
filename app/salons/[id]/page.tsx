@@ -184,7 +184,7 @@ export default function SalonDetailPage({
             </p>
 
             <h1 className="font-display text-2xl font-bold text-[#241A15]">
-              We couldn't find this salon.
+              We couldn&apos;t find this salon.
             </h1>
 
             <p className="mt-3 text-sm leading-7 text-[#887A70]">
@@ -565,7 +565,7 @@ export default function SalonDetailPage({
               </h3>
 
               <p className="mx-auto mt-3 max-w-sm text-sm leading-7 text-[#887A70]">
-                This salon hasn't added its services yet. Please check
+                This salon hasn&apos;t added its services yet. Please check
                 back soon for available treatments.
               </p>
             </div>
@@ -600,7 +600,7 @@ export default function SalonDetailPage({
                     Salon policies
                   </h2>
                   <p className="mt-1 text-xs text-[#918174]">
-                    Please review the salon's policies before making an appointment.
+                    Please review the salon&apos;s policies before making an appointment.
                   </p>
                 </div>
               </div>

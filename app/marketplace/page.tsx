@@ -1,6 +1,8 @@
 
 "use client";
 
+import { extractItems, type CollectionResponse, type MarketplaceProductResponse } from "@/lib/collection";
+
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -156,15 +158,6 @@ const proxyImageUrl = (url: string | null | undefined): string => {
   return url;
 };
 
-function extractItems(payload: any): any[] {
-  if (Array.isArray(payload)) return payload;
-  if (Array.isArray(payload?.data)) return payload.data;
-  if (Array.isArray(payload?.data?.content)) return payload.data.content;
-  if (Array.isArray(payload?.content)) return payload.content;
-
-  return [];
-}
-
 /* -------------------------------------------------------------------------- */
 /* Postcode lookup                                                            */
 /* -------------------------------------------------------------------------- */
@@ -225,7 +218,7 @@ function PostcodeLookup({
         return;
       }
 
-      const options: AddressOption[] = results.map((r: any) => ({
+      const options: AddressOption[] = results.map((r: Partial<AddressOption>) => ({
         line_1: r.line_1 || "",
         line_2: r.line_2 || "",
         post_town: r.post_town || "",
@@ -429,12 +422,12 @@ export default function MarketplacePage() {
         throw new Error("We couldn't load the products.");
       }
 
-      const pJson = await pRes.json();
+      const pJson: CollectionResponse<MarketplaceProductResponse> = await pRes.json();
       const rawP = extractItems(pJson);
 
       setProducts(
         rawP
-          .map((p: any) => ({
+          .map((p) => ({
             id: String(p.id ?? p.productId),
             name: p.name ?? p.title ?? "",
             description: p.description ?? "",
@@ -454,12 +447,12 @@ export default function MarketplacePage() {
         });
 
         if (cRes.ok) {
-          const cJson = await cRes.json();
+          const cJson: CollectionResponse<Category> = await cRes.json();
           const rawC = extractItems(cJson);
 
           setCategories(
             rawC.sort(
-              (a: any, b: any) =>
+              (a, b) =>
                 (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
             )
           );
@@ -467,16 +460,17 @@ export default function MarketplacePage() {
       } catch (catErr) {
         console.warn("[marketplace] categories failed:", catErr);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("[marketplace] load failed:", err);
-      setProductsError(err.message || "Failed to load products.");
+      setProductsError(err instanceof Error ? err.message : "Failed to load products.");
     } finally {
       setProductsLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
+    const pending = window.setTimeout(loadData, 0);
+    return () => window.clearTimeout(pending);
   }, []);
 
   /* ------------------------------------------------------------------------ */
@@ -484,21 +478,24 @@ export default function MarketplacePage() {
   /* ------------------------------------------------------------------------ */
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("marketplaceCart");
+    const pending = window.requestAnimationFrame(() => {
+      try {
+        const saved = localStorage.getItem("marketplaceCart");
 
-      if (saved) {
-        const parsed = JSON.parse(saved);
+        if (saved) {
+          const parsed = JSON.parse(saved);
 
-        if (Array.isArray(parsed)) {
-          setCart(parsed);
+          if (Array.isArray(parsed)) {
+            setCart(parsed);
+          }
         }
+      } catch (err) {
+        console.error("Could not restore cart:", err);
+      } finally {
+        setCartHydrated(true);
       }
-    } catch (err) {
-      console.error("Could not restore cart:", err);
-    } finally {
-      setCartHydrated(true);
-    }
+    });
+    return () => window.cancelAnimationFrame(pending);
   }, []);
 
   useEffect(() => {
@@ -704,9 +701,9 @@ export default function MarketplacePage() {
         total: Number(json.total),
         currency: json.currency ?? "GBP",
       });
-    } catch (err: any) {
+    } catch (err) {
       setCheckoutError(
-        err.message || "Something went wrong during checkout."
+        err instanceof Error ? err.message : "Something went wrong during checkout."
       );
     } finally {
       setCheckoutLoading(false);
@@ -1034,7 +1031,7 @@ export default function MarketplacePage() {
             </h3>
 
             <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#948679]">
-              We couldn't find anything matching your search or selected
+              We couldn&apos;t find anything matching your search or selected
               collection.
             </p>
 

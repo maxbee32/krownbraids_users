@@ -1,3 +1,4 @@
+import { taskProof, verifyTaskProof } from "../taskProof";
 
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -47,14 +48,19 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  if (!API_KEY?.trim()) {
-    console.error('[youcam-status] YOUCAM_API_KEY is not configured');
+  if (!API_KEY?.trim() || !process.env.TRY_ON_RECORD_TOKEN?.trim()) {
+    console.error("[youcam-status] YOUCAM_API_KEY is not configured");
 
     return errorResponse(
       'The hair styling service is temporarily unavailable.',
       503,
       'SERVICE_CONFIGURATION_ERROR'
     );
+  }
+
+  const auth = req.headers.get("authorization") ?? "";
+  if (!verifyTaskProof(req.headers.get("x-try-on-task-proof"), taskId, auth)) {
+    return errorResponse("Not authorized for this task.", 403, "TASK_ACCESS_DENIED");
   }
 
   try {
@@ -80,9 +86,7 @@ export async function GET(req: NextRequest) {
       text.trimStart().toLowerCase().startsWith('<!doctype html') ||
       text.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[youcam-status] Provider returned HTML', {
-        status: res.status,
-      });
+      console.error("[youcam-status] Provider returned HTML");
 
       return errorResponse(
         'The hair styling service returned an unexpected response.',
@@ -96,9 +100,7 @@ export async function GET(req: NextRequest) {
     try {
       data = JSON.parse(text);
     } catch {
-      console.error('[youcam-status] Provider returned invalid JSON', {
-        status: res.status,
-      });
+      console.error("[youcam-status] Provider returned invalid JSON");
 
       return errorResponse(
         'Unable to read the hair styling service response.',
@@ -108,9 +110,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (!res.ok) {
-      console.error('[youcam-status] Provider request failed', {
-        status: res.status,
-      });
+      console.error("[youcam-status] Provider request failed");
 
       const status =
         res.status === 401 || res.status === 403
@@ -212,6 +212,7 @@ export async function GET(req: NextRequest) {
         {
           status: 'success',
           resultUrl: parsedUrl.toString(),
+          recordProof: taskProof(taskId, auth, parsedUrl.toString()),
         },
         {
           headers: {
@@ -228,7 +229,7 @@ export async function GET(req: NextRequest) {
           ? taskData.error_message
           : '';
 
-      console.error('[youcam-status] Hair transfer task failed');
+      console.error("[youcam-status] Hair transfer task failed");
 
       return NextResponse.json(
         {
@@ -262,9 +263,7 @@ export async function GET(req: NextRequest) {
       (error.name === 'TimeoutError' ||
         error.name === 'AbortError');
 
-    console.error('[youcam-status] Request failed', {
-      isTimeout,
-    });
+    console.error("[youcam-status] Request failed");
 
     return errorResponse(
       isTimeout

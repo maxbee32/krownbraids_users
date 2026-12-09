@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const PAYMENT_URL = (
   process.env.PAYMENT_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/pservice'
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/pservice`
 ).replace(/\/+$/, '');
 
 function getFriendlyError(status: number) {
@@ -135,10 +135,7 @@ export async function POST(
       text.trimStart().toLowerCase().startsWith('<!doctype html') ||
       text.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[try-on-checkout] Backend returned HTML', {
-        status: upstream.status,
-        purchaseId,
-      });
+      console.error("[try-on-checkout] Backend returned HTML");
 
       return NextResponse.json(
         {
@@ -179,11 +176,7 @@ export async function POST(
 
     // Validate JSON response.
     if (!contentType.includes('json')) {
-      console.error('[try-on-checkout] Unexpected content type', {
-        status: upstream.status,
-        contentType,
-        purchaseId,
-      });
+      console.error("[try-on-checkout] Unexpected content type");
 
       return NextResponse.json(
         {
@@ -203,10 +196,7 @@ export async function POST(
     try {
       data = JSON.parse(text);
     } catch {
-      console.error('[try-on-checkout] Invalid JSON response', {
-        status: upstream.status,
-        purchaseId,
-      });
+      console.error("[try-on-checkout] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -222,10 +212,7 @@ export async function POST(
     }
 
     if (!upstream.ok) {
-      console.error('[try-on-checkout] Checkout failed', {
-        status: upstream.status,
-        purchaseId,
-      });
+      console.error("[try-on-checkout] Checkout failed");
 
       return NextResponse.json(
         {
@@ -249,10 +236,7 @@ export async function POST(
       error instanceof Error &&
       (error.name === 'TimeoutError' || error.name === 'AbortError');
 
-    console.error('[try-on-checkout] Proxy error', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[try-on-checkout] Proxy error");
 
     return NextResponse.json(
       {

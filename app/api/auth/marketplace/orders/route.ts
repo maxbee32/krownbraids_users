@@ -2,11 +2,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 // Supports either:
-// https://xxx.ngrok-free.app
-// https://xxx.ngrok-free.app/pservice
 const BACKEND_URL = (
   process.env.PAYMENT_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app'
+  (process.env.BACKEND_URL?.replace(/\/+$/, "") ?? "")
 )
   .replace(/\/+$/, '')
   .replace(/\/pservice$/, '');
@@ -113,9 +111,7 @@ export async function GET(req: NextRequest) {
       responseText.trimStart().toLowerCase().startsWith('<!doctype html') ||
       responseText.trimStart().toLowerCase().startsWith('<html')
     ) {
-      console.error('[orders] Payment service returned HTML', {
-        status: res.status,
-      });
+      console.error("[orders] Payment service returned HTML");
 
       return NextResponse.json(
         {
@@ -129,10 +125,7 @@ export async function GET(req: NextRequest) {
 
     // Validate JSON response
     if (!contentType.includes('json')) {
-      console.error('[orders] Unexpected response content type', {
-        status: res.status,
-        contentType,
-      });
+      console.error("[orders] Unexpected response content type");
 
       return NextResponse.json(
         {
@@ -149,9 +142,7 @@ export async function GET(req: NextRequest) {
     try {
       backendData = JSON.parse(responseText);
     } catch {
-      console.error('[orders] Invalid JSON response', {
-        status: res.status,
-      });
+      console.error("[orders] Invalid JSON response");
 
       return NextResponse.json(
         {
@@ -167,9 +158,7 @@ export async function GET(req: NextRequest) {
     if (!res.ok) {
       const friendlyError = getFriendlyError(res.status);
 
-      console.error('[orders] Backend request failed', {
-        status: res.status,
-      });
+      console.error("[orders] Backend request failed");
 
       return NextResponse.json(
         {
@@ -195,10 +184,7 @@ export async function GET(req: NextRequest) {
       err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'AbortError');
 
-    console.error('[orders] Proxy failed', {
-      error: err instanceof Error ? err.message : 'Unknown error',
-      isTimeout,
-    });
+    console.error("[orders] Proxy failed");
 
     return NextResponse.json(
       {

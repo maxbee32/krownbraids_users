@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = (
   process.env.SUPPLIER_SERVICE_URL ||
-  'https://75e6-82-36-98-104.ngrok-free.app/supservice'
+  `${process.env.BACKEND_URL?.replace(/\/+$/, "") ?? ""}/supservice`
 ).replace(/\/+$/, '');
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -98,7 +98,7 @@ export async function GET(
           redirect: 'error',
         });
       } catch {
-        console.error('[uploads] Supplier image request failed');
+        console.error("[uploads] Supplier image request failed");
 
         // Do not continue to another URL when the backend is unreachable.
         return imageError(502);
@@ -110,9 +110,7 @@ export async function GET(
           continue;
         }
 
-        console.error('[uploads] Supplier image service returned an error', {
-          status: backendResponse.status,
-        });
+        console.error("[uploads] Supplier image service returned an error");
 
         return imageError(
           backendResponse.status >= 500 ? 502 : 404
@@ -128,7 +126,7 @@ export async function GET(
 
       // Do not serve HTML, JSON, SVG or arbitrary backend content.
       if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
-        console.error('[uploads] Backend returned an unsupported content type');
+        console.error("[uploads] Backend returned an unsupported content type");
 
         return imageError(502);
       }
@@ -178,9 +176,7 @@ export async function GET(
       (error.name === 'TimeoutError' ||
         error.name === 'AbortError');
 
-    console.error('[uploads] Image proxy failed', {
-      type: isTimeout ? 'timeout' : 'unexpected_error',
-    });
+    console.error("[uploads] Image proxy failed");
 
     return imageError(isTimeout ? 504 : 500);
   }
