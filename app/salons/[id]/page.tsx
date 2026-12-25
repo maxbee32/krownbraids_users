@@ -1,6 +1,7 @@
 
 'use client';
 
+import { customerProfilePhoto, signedSalonPhoto } from "../../components/customerSalonPhoto";
 import { useState, useEffect, use } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -221,8 +222,9 @@ export default function SalonDetailPage({
     .filter(Boolean)
     .join(', ');
 
-  const coverSrc = resolveImageUrl(salon.coverImageUrl);
-  const logoSrc = resolveImageUrl(salon.logoUrl);
+  const profilePhoto = customerProfilePhoto(salon) ?? salon.logoUrl;
+  const coverSrc = signedSalonPhoto(salon.coverImageUrl) ?? resolveImageUrl(salon.coverImageUrl);
+  const logoSrc = signedSalonPhoto(profilePhoto) ?? resolveImageUrl(profilePhoto);
 
   const showCover = Boolean(coverSrc) && !coverError;
   const showLogo = Boolean(logoSrc) && !logoError;

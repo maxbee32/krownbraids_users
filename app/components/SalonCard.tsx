@@ -1,6 +1,7 @@
 
 'use client';
 
+import { customerProfilePhoto, signedSalonPhoto } from "./customerSalonPhoto";
 import Link from 'next/link';
 import Image from 'next/image';
 import { MapPin, CheckCircle2, ArrowUpRight } from 'lucide-react';
@@ -18,8 +19,9 @@ export default function SalonCard({ salon }: SalonCardProps) {
     .filter(Boolean)
     .join(', ');
 
-  const coverSrc = resolveImageUrl(salon.coverImageUrl);
-  const logoSrc = resolveImageUrl(salon.logoUrl);
+  const profilePhoto = customerProfilePhoto(salon) ?? salon.logoUrl;
+  const coverSrc = signedSalonPhoto(salon.coverImageUrl) ?? resolveImageUrl(salon.coverImageUrl);
+  const logoSrc = signedSalonPhoto(profilePhoto) ?? resolveImageUrl(profilePhoto);
 
   return (
     <Link
