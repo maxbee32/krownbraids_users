@@ -1,8 +1,7 @@
 import { taskProof } from "./taskProof";
 
 import { NextRequest, NextResponse } from 'next/server';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { reference } from './catalogue';
 
 export const runtime = 'nodejs';
 
@@ -22,13 +21,6 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/png',
   'image/webp',
 ]);
-
-const STYLE_MAP: Record<string, string> = {
-  '999': 'style-1.jpg',
-  '1000': 'style-5.jpg',
-  '1001': 'style-11.jpg',
-  '1002': 'style-12.jpg',
-};
 
 class RouteError extends Error {
   constructor(
@@ -315,7 +307,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!STYLE_MAP[styleId]) {
+    if (!/^[1-9]\d{0,15}$/.test(styleId)) {
       return errorResponse(
         'The selected hairstyle is not available.',
         400,
@@ -339,27 +331,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Load the trusted local hairstyle reference.
-    const styleFileName = STYLE_MAP[styleId];
-    const styleImagePath = path.join(
-      process.cwd(),
-      'public',
-      'assets',
-      'img',
-      styleFileName
-    );
-
-    let styleBuffer: Buffer;
-
+    // Resolve the current active admin reference before consuming a credit.
+    let style;
     try {
-      styleBuffer = await readFile(styleImagePath);
+      style = await reference(styleId, auth, formData.get("stylePath"));
     } catch {
-      console.error("[try-on] Hairstyle reference image is missing");
-
       return errorResponse(
-        'The selected hairstyle image is temporarily unavailable.',
-        503,
-        'STYLE_IMAGE_UNAVAILABLE'
+        'The hairstyle image could not be loaded. Refresh styles and try again.',
+        503, 'STYLE_IMAGE_UNAVAILABLE'
+      );
+    }
+    if (!style) {
+      return errorResponse(
+        'This hairstyle changed or is no longer active. Refresh styles and select again.',
+        409, 'STYLE_CHANGED'
       );
     }
 
@@ -441,9 +426,9 @@ export async function POST(req: NextRequest) {
 
     // 7. Upload the selected hairstyle reference.
     const refFileId = await uploadFileToYouCam(
-      Uint8Array.from(styleBuffer).buffer,
-      styleFileName,
-      'image/jpeg'
+      Uint8Array.from(style.bytes).buffer,
+      style.name,
+      style.mime
     );
 
     // 8. Start the Hair Transfer task.

@@ -31,7 +31,6 @@ import {
 } from "@stripe/react-stripe-js";
 
 import type { Style } from "../types";
-import { resolveImageUrl } from "../../lib/imageUrl";
 
 const stripePromise = loadStripe(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ""
@@ -60,56 +59,44 @@ type FlowState =
       resultUrl: string;
     };
 
-const popularStyles: Style[] = [
-  {
-    id: 999,
-    name: "Classic Box Braids",
-    category: "Box Braids",
-    length: "Long",
-    price: 180,
-    duration: "4-5 hrs",
-    rating: 4.8,
-    reviews: 127,
-    image: "/assets/img/style-1.jpg",
-    popularity: 95,
-  },
-  {
-    id: 1000,
-    name: "Sleek Knotless Braids",
-    category: "Knotless Braids",
-    length: "Long",
-    price: 220,
-    duration: "5-6 hrs",
-    rating: 4.9,
-    reviews: 203,
-    image: "/assets/img/style-5.jpg",
-    popularity: 98,
-  },
-  {
-    id: 1001,
-    name: "Goddess Braids",
-    category: "Goddess & Protective",
-    length: "Long",
-    price: 240,
-    duration: "5-6 hrs",
-    rating: 4.9,
-    reviews: 178,
-    image: "/assets/img/style-11.jpg",
-    popularity: 92,
-  },
-  {
-    id: 1002,
-    name: "Faux Locs",
-    category: "Locs",
-    length: "Long",
-    price: 260,
-    duration: "6-7 hrs",
-    rating: 4.8,
-    reviews: 201,
-    image: "/assets/img/style-12.jpg",
-    popularity: 90,
-  },
-];
+type Look = Pick<Style, "id" | "name" | "image" | "category">;
+
+function useActiveLooks() {
+  const [availableStyles, setLooks] = useState<Look[]>([]);
+  const [catalogueStatus, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const token = localStorage.getItem("authToken");
+        const res = await fetch("/api/try-on-styles", {
+          cache: "no-store",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error("Catalogue unavailable");
+        const list = await res.json();
+        if (!Array.isArray(list)) throw new Error("Invalid catalogue");
+        if (!controller.signal.aborted) {
+          setLooks(list);
+          setStatus("ready");
+        }
+      } catch {
+        if (!controller.signal.aborted) setStatus("failed");
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [attempt]);
+
+  function refreshLooks() {
+    setStatus("loading");
+    setAttempt(n => n + 1);
+  }
+  return { availableStyles, catalogueStatus, refreshLooks };
+}
 
 export default function AITryOn({
   selectedStyle,
@@ -117,15 +104,14 @@ export default function AITryOn({
   onClose,
   onStyleSelect,
 }: AITryOnProps) {
-  // Use the styles passed by the Hairstyles page.
-  // Fall back to the original collection when no styles are supplied.
-  const availableStyles =
-    styles && styles.length > 0 ? styles : popularStyles;
+  const { availableStyles, catalogueStatus, refreshLooks } = useActiveLooks();
 
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
-  const [selectedStyleForTryOn, setSelectedStyleForTryOn] =
-    useState<Style | undefined>(selectedStyle);
+  const [choice, setChoice] = useState<Look | undefined>(selectedStyle);
+  const selectedStyleForTryOn = availableStyles.find(
+    item => item.id === choice?.id && item.name === choice?.name
+  );
 
   const [activeTab, setActiveTab] = useState<"upload" | "camera">("upload");
   const [isCameraActive, setIsCameraActive] = useState(false);
@@ -152,7 +138,7 @@ export default function AITryOn({
   if (previousStyle !== selectedStyle) {
     setPreviousStyle(selectedStyle);
     if (selectedStyle) {
-      setSelectedStyleForTryOn(selectedStyle);
+      setChoice(selectedStyle);
       setErrorMessage(null);
       setFlow({ phase: "idle" });
     }
@@ -401,12 +387,13 @@ export default function AITryOn({
     }
   };
 
-  const handleStyleSelect = (style: Style) => {
-    setSelectedStyleForTryOn(style);
+  const handleStyleSelect = (style: Look) => {
+    setChoice(style);
     setErrorMessage(null);
     setFlow({ phase: "idle" });
 
-    onStyleSelect?.(style);
+    const matching = styles?.find(item => item.id === style.id && item.name === style.name);
+    if (matching) onStyleSelect?.({ ...matching, ...style });
   };
 
   const scrollStrip = (direction: -1 | 1) => {
@@ -442,6 +429,7 @@ export default function AITryOn({
       const formData = new FormData();
       formData.append("userPhoto", blob, "selfie.jpg");
       formData.append("styleId", String(selectedStyleForTryOn.id));
+      formData.append("stylePath", new URL(selectedStyleForTryOn.image).pathname);
 
       const startRes = await fetch("/api/try-on", {
         method: "POST",
@@ -813,9 +801,7 @@ export default function AITryOn({
     }
   };
 
-  const selectedStyleThumb = selectedStyleForTryOn?.image
-    ? resolveImageUrl(selectedStyleForTryOn.image)
-    : "";
+  const selectedStyleThumb = selectedStyleForTryOn?.image ?? "";
 
   const isPreview = flow.phase === "preview";
   const isGenerating = flow.phase === "generating";
@@ -1189,7 +1175,7 @@ export default function AITryOn({
                     <button
                       type="button"
                       onClick={() => {
-                        setSelectedStyleForTryOn(undefined);
+                        setChoice(undefined);
                         setErrorMessage(null);
                         onStyleSelect?.(undefined as unknown as Style);
                       }}
@@ -1207,7 +1193,7 @@ export default function AITryOn({
                 <div className="mb-5">
                   <div className="mb-3 flex items-center justify-between">
                     <p className="text-xs font-bold text-[#514234]">
-                      Popular looks
+                      Available hairstyles
                     </p>
 
                     <div className="flex gap-1">
@@ -1231,12 +1217,28 @@ export default function AITryOn({
                     </div>
                   </div>
 
+                  <div className="mb-2 flex items-center justify-between text-xs text-[#514234]">
+                    <span role="status">
+                      {catalogueStatus === "loading" ? "Loading hairstyles…"
+                        : catalogueStatus === "failed" ? "Couldn’t load hairstyles."
+                        : availableStyles.length === 0 ? "No hairstyles available yet."
+                        : availableStyles.length === 1 ? "1 style" : availableStyles.length + " styles"}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={catalogueStatus === "loading"}
+                      className="font-semibold underline underline-offset-2 disabled:opacity-50"
+                      onClick={refreshLooks}
+                    >
+                      {catalogueStatus === "failed" ? "Retry" : "Refresh styles"}
+                    </button>
+                  </div>
                   <div
                     ref={stripRef}
                     className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3"
                   >
                     {availableStyles.map((style) => {
-                      const thumbnail = resolveImageUrl(style.image);
+                      const thumbnail = style.image;
                       const isSelected =
                         selectedStyleForTryOn?.id === style.id;
 
@@ -1324,6 +1326,7 @@ export default function AITryOn({
                       onClick={handleGenerate}
                       disabled={
                         !selectedImage ||
+                        catalogueStatus !== "ready" ||
                         !selectedStyleForTryOn ||
                         isCheckingCredits ||
                         creditsRemaining === 0
