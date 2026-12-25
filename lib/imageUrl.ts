@@ -3,6 +3,20 @@
 export function resolveImageUrl(path?: string | null): string {
   if (!path || !path.trim()) return '';
   const raw = path.trim();
+  // Signed service photos must retain the original query string.
+  if (raw.startsWith('https://')) {
+    try {
+      const url = new URL(raw);
+      if (!url.username && !url.password && !url.port &&
+          /^[a-z0-9.-]+\.s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com$/i.test(url.hostname) &&
+          /^\/services\/[0-9]+\/.+/.test(url.pathname) &&
+          url.searchParams.get('X-Amz-Signature')) {
+        return raw;
+      }
+    } catch {
+      return '';
+    }
+  }
 
   // Local public assets (/assets/...) — serve as-is
   if (raw.startsWith('/assets/')) {
