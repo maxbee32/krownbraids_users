@@ -1,6 +1,8 @@
 
 "use client";
 
+import { signedSalonPhoto, customerProfilePhoto } from "./customerSalonPhoto";
+import { resolveImageUrl } from "../../lib/imageUrl";
 import { useState as useStyleState, useEffect as useStyleEffect } from "react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -21,6 +23,64 @@ import { Salon } from "../../lib/types";
 import SalonCard from "../components/SalonCard";
 import MarketplaceSection from "../components/MarketplaceSection";
 import AuthRequiredModal from "./AuthRequiredModal";
+
+type HomePhotos = {
+  profileImageUrl?: string;
+  coverImageUrl?: string;
+};
+
+function usableHomePhoto(value: unknown) {
+  if (typeof value !== "string" || !value.trim() || /^\/?salons\/\d+\/images\//.test(value.trim())) return undefined;
+  return signedSalonPhoto(value) ?? (resolveImageUrl(value) ? value : undefined);
+}
+
+function readHomePhotos(payload: unknown, id: string): HomePhotos {
+  if (!payload || typeof payload !== "object") return {};
+  const root = payload as Record<string, unknown>;
+  const data = root.data ?? root;
+  if (!data || typeof data !== "object") return {};
+  const record = data as Record<string, unknown>;
+  const salon = (record.salon ?? record) as Record<string, unknown>;
+  if (String(salon.id ?? salon.salonId) !== id) return {};
+  return {
+    coverImageUrl: usableHomePhoto(salon.coverImageUrl),
+    profileImageUrl: usableHomePhoto(salon.profileImageUrl) ?? usableHomePhoto(salon.logoUrl),
+  };
+}
+
+function HomeSalonCard({ salon }: { salon: Salon }) {
+  const id = String(salon.id);
+  const cover = usableHomePhoto(salon.coverImageUrl);
+  const profile = usableHomePhoto(customerProfilePhoto(salon));
+  const [photos, setPhotos] = useState<HomePhotos>({});
+
+  useEffect(() => {
+    if ((cover && profile) || !/^\d+$/.test(id)) return;
+    const controller = new AbortController();
+    async function loadPhotos() {
+      try {
+        const response = await fetch("/api/auth/salons/" + id, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const result = readHomePhotos(await response.json(), id);
+        if (!controller.signal.aborted) setPhotos(result);
+      } catch {
+        // Keep the listing photos or initials when details are unavailable.
+      }
+    }
+    void loadPhotos();
+    return () => controller.abort();
+  }, [id, cover, profile]);
+
+  const displaySalon = {
+    ...salon,
+    coverImageUrl: cover ?? photos.coverImageUrl ?? salon.coverImageUrl,
+    profileImageUrl: profile ?? photos.profileImageUrl ?? salon.logoUrl,
+  };
+  return <SalonCard salon={displaySalon} />;
+}
 
 const HAIRSTYLES = [
   {
@@ -624,7 +684,7 @@ export default function HomeContent() {
           ) : filteredSalons.length > 0 ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredSalons.slice(0, 3).map((salon) => (
-                <SalonCard key={salon.id} salon={salon} />
+                <HomeSalonCard key={salon.id} salon={salon} />
               ))}
             </div>
           ) : (
