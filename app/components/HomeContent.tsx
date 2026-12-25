@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useState as useStyleState, useEffect as useStyleEffect } from "react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -48,7 +49,46 @@ const HAIRSTYLES = [
   },
 ];
 
+const homepageStylePhotos: string[] = [
+  "/assets/img/style-1.jpg",
+  "/assets/img/style-10.jpg",
+  "/assets/img/style-11.jpg",
+  "/assets/img/style-12.jpg",
+  "/assets/img/style-13.jpg",
+  "/assets/img/style-14.jpg",
+  "/assets/img/style-15.jpg",
+  "/assets/img/style-16.jpg",
+  "/assets/img/style-2.jpg",
+  "/assets/img/style-3.jpg",
+  "/assets/img/style-4.jpg",
+  "/assets/img/style-5.jpg",
+  "/assets/img/style-6.jpg",
+  "/assets/img/style-7.jpg",
+  "/assets/img/style-8.jpg",
+  "/assets/img/style-9.jpg"
+];
+
+function useHomepageHairstyles() {
+  const [cards, setCards] = useStyleState(HAIRSTYLES);
+  useStyleEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const pool = [...homepageStylePhotos];
+      const next = HAIRSTYLES.map(card => {
+        if (!pool.length) return card;
+        const index = Math.floor(Math.random() * pool.length);
+        const [image] = pool.splice(index, 1);
+        return { ...card, image: image ?? card.image };
+      });
+      setCards(next);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+  return cards;
+}
+
+
 export default function HomeContent() {
+  const HAIRSTYLES = useHomepageHairstyles();
   const router = useRouter();
 
   const [salons, setSalons] = useState<Salon[]>([]);
