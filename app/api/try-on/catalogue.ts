@@ -22,18 +22,18 @@ function look(row: unknown): Look | null {
     category: typeof r.styleCategory === "string" ? r.styleCategory : "" };
 }
 
-async function collections(auth: string | null, suffix = "") {
+async function collections(suffix = "") {
   const base = process.env.BACKEND_URL?.replace(/\/+$/, "");
   if (!base) throw new Error("Missing backend configuration");
   const headers = new Headers({ Accept: "application/json", "ngrok-skip-browser-warning": "true" });
-  if (auth?.startsWith("Bearer ")) headers.set("Authorization", auth);
+  // Active hairstyle metadata is public. Never forward a customer JWT here.
   return fetch(base + "/aservice/api/v1/auth/hair-collections" + suffix, {
     headers, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(12000),
   });
 }
 
-export async function listLooks(auth: string | null) {
-  const res = await collections(auth);
+export async function listLooks() {
+  const res = await collections();
   if (!res.ok) throw new Error("Catalogue unavailable");
   const rows: unknown = await res.json();
   if (!Array.isArray(rows)) throw new Error("Invalid catalogue");
@@ -71,9 +71,9 @@ async function readImage(response: Response) {
   throw new Error("Invalid reference format");
 }
 
-export async function reference(id: string, auth: string, expectedPath: FormDataEntryValue | null) {
+export async function reference(id: string, expectedPath: FormDataEntryValue | null) {
   if (!/^[1-9]\d{0,15}$/.test(id)) return null;
-  const response = await collections(auth, "/" + id);
+  const response = await collections("/" + id);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Could not verify hairstyle");
   const item = look(await response.json());

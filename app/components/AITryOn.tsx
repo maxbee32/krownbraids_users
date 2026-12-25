@@ -70,10 +70,9 @@ function useActiveLooks() {
     const controller = new AbortController();
     async function load() {
       try {
-        const token = localStorage.getItem("authToken");
         const res = await fetch("/api/try-on-styles", {
           cache: "no-store",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          credentials: "omit",
           signal: controller.signal,
         });
         if (!res.ok) throw new Error("Catalogue unavailable");

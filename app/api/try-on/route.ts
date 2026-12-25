@@ -334,7 +334,7 @@ export async function POST(req: NextRequest) {
     // Resolve the current active admin reference before consuming a credit.
     let style;
     try {
-      style = await reference(styleId, auth, formData.get("stylePath"));
+      style = await reference(styleId, formData.get("stylePath"));
     } catch {
       return errorResponse(
         'The hairstyle image could not be loaded. Refresh styles and try again.',
