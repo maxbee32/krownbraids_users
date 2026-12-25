@@ -17,55 +17,84 @@ function SuccessContent() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get('session_id') ?? '';
 
-  const [isChecking, setVerifying] = useState(true);
-  const verifying = !!sessionId && isChecking;
-  const [ok, setOk] = useState(false);
-  const error = sessionId ? null : 'Missing payment session reference.';
+  return <BookingResult key={sessionId} sessionId={sessionId} />;
+}
+
+function BookingResult({ sessionId }: { sessionId: string }) {
+  const valid = /^cs_[A-Za-z0-9_]+$/.test(sessionId) && sessionId.length <= 255;
+  const [state, setState] = useState<'checking' | 'login' | 'error' | 'pending' | 'paid'>('checking');
   const [bookingId, setBookingId] = useState<number | null>(null);
   const [amount, setAmount] = useState<number | null>(null);
+  const verifying = valid && state === 'checking';
+  const ok = state === 'paid';
+  const login = state === 'login';
+  const returnPath = '/book/success?session_id=' + encodeURIComponent(sessionId);
+  const error = !valid ? 'Missing or invalid payment session reference.'
+    : login ? 'Please sign in with the account used for this booking to check your payment.'
+    : state === 'error' ? 'We could not verify this booking. Check your bookings before making another payment.'
+    : null;
 
   useEffect(() => {
-    if (!sessionId) return;
-
-    let attempts = 0;
-    let active = true;
+    if (!valid) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     let retry: ReturnType<typeof setTimeout> | undefined;
-    const MAX = 15;
+    let attempts = 0;
 
     const check = async () => {
+      if (signal.aborted) return;
       attempts++;
       try {
-        const res = await fetch(`/api/auth/stripe/verify/${sessionId}`);
-        if (!active) return;
-        if (res.ok) {
-          const data = await res.json();
-          if (!active) return;
-          if (data.status === 'SUCCESS') {
-            setOk(true);
-            setVerifying(false);
-            setBookingId(data.bookingId ?? null);
-            setAmount(data.amount ?? null);
-            return;
-          }
+        const token = localStorage.getItem('authToken')?.trim();
+        if (!token || token === 'null' || token === 'undefined') {
+          setState('login');
+          return;
         }
-      } catch (err) {
-        console.warn('Verification attempt failed:', err);
-      }
-
-      if (!active) return;
-      if (attempts < MAX) {
-        retry = setTimeout(check, 2000);
-      } else {
-        setVerifying(false);
+        const res = await fetch('/api/auth/stripe/verify/' + encodeURIComponent(sessionId), {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          cache: 'no-store',
+          signal,
+        });
+        if (signal.aborted) return;
+        if (res.status === 401) {
+          setState('login');
+          return;
+        }
+        if (!res.ok) {
+          setState('error');
+          return;
+        }
+        const data = await res.json();
+        if (signal.aborted) return;
+        if (data?.success !== true || data.userType !== 'SALON_BOOKING' ||
+            !Number.isSafeInteger(Number(data.bookingId)) || Number(data.bookingId) <= 0) {
+          setState('error');
+          return;
+        }
+        if (data.status === 'SUCCESS' && data.stripeStatus === 'paid') {
+          setBookingId(Number(data.bookingId));
+          const paid = Number(data.amount);
+          setAmount(Number.isFinite(paid) && paid > 0 ? paid : null);
+          setState('paid');
+          return;
+        }
+        if (data.status !== 'PENDING') {
+          setState('error');
+          return;
+        }
+        if (attempts < 15) retry = setTimeout(check, 2000);
+        else setState('pending');
+      } catch {
+        if (!signal.aborted) setState('error');
       }
     };
 
     void check();
     return () => {
-      active = false;
+      controller.abort();
       clearTimeout(retry);
     };
-  }, [sessionId]);
+  }, [sessionId, valid]);
 
   return (
     <main className="min-h-screen bg-espresso-50 py-16 px-4">
@@ -89,11 +118,10 @@ function SuccessContent() {
                 <CheckCircle2 className="w-8 h-8 text-emerald-600" />
               </div>
               <h1 className="text-2xl font-display font-bold text-espresso-950">
-                Booking confirmed
+                Payment successful
               </h1>
               <p className="text-espresso-500 mt-3 leading-relaxed">
-                Your payment was successful. The salon will confirm your
-                appointment shortly — check your email for details.
+                Payment received. Check your bookings for the salon’s appointment confirmation.
               </p>
 
               {(bookingId || amount) && (
@@ -141,17 +169,17 @@ function SuccessContent() {
                 <AlertCircle className="w-8 h-8 text-red-500" />
               </div>
               <h1 className="text-2xl font-display font-bold text-espresso-950">
-                Something went wrong
+                {login ? 'Sign in to check payment' : 'Payment status unavailable'}
               </h1>
               <p className="text-espresso-500 mt-3 leading-relaxed text-sm">
                 {error}
               </p>
               <Link
-                href="/salons"
+                href={login ? '/login?redirect=' + encodeURIComponent(returnPath) + '&reason=book' : '/salons'}
                 className="mt-8 inline-flex items-center gap-2 px-6 py-3 bg-espresso-950 text-white font-bold text-sm rounded-xl hover:bg-primary-500 hover:text-espresso-950 transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
-                Back to salons
+                {login ? 'Sign in' : 'Back to salons'}
               </Link>
             </>
           ) : (
@@ -163,8 +191,7 @@ function SuccessContent() {
                 Payment processing
               </h1>
               <p className="text-espresso-500 mt-3 leading-relaxed text-sm">
-                We&apos;ve received your payment but our system is still
-                confirming it. You&apos;ll get an email within a few minutes.
+                Confirmation is still pending. Check your bookings before making another payment.
               </p>
               <Link
                 href="/"
