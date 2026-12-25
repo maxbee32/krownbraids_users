@@ -59,7 +59,7 @@ function HomeSalonCard({ salon }: { salon: Salon }) {
     const controller = new AbortController();
     async function loadPhotos() {
       try {
-        const response = await fetch("/api/auth/salons/" + id, {
+        const response = await fetch("/api/auth/salons/public/" + id, {
           cache: "no-store",
           signal: controller.signal,
         });
