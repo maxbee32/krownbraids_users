@@ -83,9 +83,12 @@ export default function SalonDetailPage({
   const [openPolicy, setOpenPolicy] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!id) return;
-
     const load = async () => {
+      if (!/^[1-9]\d*$/.test(id)) {
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setNotFound(false);
       setCoverError(false);

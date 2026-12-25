@@ -242,29 +242,35 @@ function BookPageContent() {
     let active = true;
 
     const load = async () => {
-      if (!salonId || !serviceId) {
+      if (!/^[1-9]\d*$/.test(salonId) || !serviceId.trim() || /^(undefined|null)$/i.test(serviceId)) {
         setNotFound(true);
         setLoading(false);
         return;
       }
+      setLoading(true);
+      setNotFound(false);
+      setSalon(null);
+      setService(null);
       try {
         const [salonRes, servicesRes] = await Promise.all([
-          fetch(`/api/auth/salons/${salonId}`, { cache: 'no-store' }),
+          fetch(`/api/auth/salons/public/${salonId}`, { cache: 'no-store' }),
           fetch(`/api/auth/services/salon/${salonId}`, { cache: 'no-store' }),
         ]);
 
-        const salonData = await salonRes.json();
         if (!active) return;
-
-        // Preserve current salon endpoint behaviour.
-        setSalon(salonData);
-
-        if (!servicesRes.ok) {
+        if (!salonRes.ok || !servicesRes.ok) {
           setNotFound(true);
           return;
         }
 
-        const servicesData = await servicesRes.json();
+        const [salonData, servicesData] = await Promise.all([
+          salonRes.json(), servicesRes.json(),
+        ]);
+        if (!active) return;
+        if (String(salonData?.id) !== salonId) {
+          setNotFound(true);
+          return;
+        }
 
         const list = Array.isArray(servicesData)
           ? servicesData
@@ -279,6 +285,7 @@ function BookPageContent() {
           return;
         }
 
+        setSalon(salonData);
         setService(found);
       } catch (loadError) {
         console.error('Failed to load booking data:', loadError);
@@ -374,7 +381,11 @@ function BookPageContent() {
       return;
     }
 
-    if (!salon || !service) return;
+    if (!salon || !service || String(salon.id) !== salonId ||
+        String(service.id) !== serviceId || !/^[1-9]\d*$/.test(salonId)) {
+      setError('Please reopen the salon and select your service again.');
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
